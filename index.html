@@ -2,8 +2,9 @@
 <!--
   Jogo dos carros coloridos — arquivo único, pronto pra hospedar.
   Suba este index.html em qualquer hospedagem estática (GitHub Pages,
-  Netlify, Vercel etc.) e compartilhe o link de lá: o botão do WhatsApp
-  gera o link da sala a partir do endereço onde a página estiver.
+  Netlify, Vercel etc.) e compartilhe o link de lá: todo mundo que
+  abrir o link entra na mesma sala comum e vê o placar ao vivo,
+  atualizando ao mesmo tempo em todos os aparelhos.
   Precisa de internet para o placar ao vivo (bibliotecas via CDN e
   canal de sincronização); nenhum servidor próprio é necessário.
 -->
@@ -142,8 +143,24 @@
       }
       .livebar.live { border-color: #22c55e; }
       .livebar.live .dot { background: #22c55e; box-shadow: 0 0 0 4px rgba(34,197,94,.22); animation: pulse 1.6s ease-in-out infinite; }
+      .livebar.alone { border-color: var(--gold); }
+      .livebar.alone .dot { background: var(--gold); box-shadow: 0 0 0 4px rgba(245,158,11,.22); }
       .livebar.offline { border-color: var(--danger); }
       .livebar.offline .dot { background: var(--danger); box-shadow: 0 0 0 4px rgba(220,38,38,.18); }
+      .live-lines { display: grid; gap: 2px; min-width: 0; }
+      .live-sub { color: var(--muted); font-weight: 700; font-size: .84rem; }
+      .room-notice {
+        display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 0;
+        background: var(--surface); border: 2px solid var(--gold); border-radius: 16px;
+        padding: 11px 14px; font-weight: 800; font-size: .93rem; line-height: 1.4;
+        box-shadow: var(--shadow);
+      }
+      .room-notice span { flex: 1; min-width: 0; }
+      .room-notice button {
+        flex: none; width: 36px; height: 36px; border-radius: 50%;
+        border: 2px solid var(--line); background: var(--surface-2); color: var(--muted);
+        font-weight: 900; line-height: 1;
+      }
       @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.25); } }
 
       /* ---------- Cards / seções ---------- */
@@ -358,11 +375,19 @@
       <div class="how" aria-label="Como jogar">
         <div><b class="num">1</b><div>Adicione os jogadores<span>Quantas pessoas quiser — mais de 3, sem problema.</span></div></div>
         <div><b class="num">2</b><div>Marque quem viu<span>Toque no jogador e depois no carro avistado.</span></div></div>
-        <div><b class="num">3</b><div>Compartilhe a sala<span>Quem abrir o link entra no mesmo jogo e vê o placar ao vivo — sem reenviar link a cada ponto.</span></div></div>
+        <div><b class="num">3</b><div>Compartilhe o link<span>Todo mundo que abrir o link entra no mesmo jogo e vê o placar ao vivo, ao mesmo tempo.</span></div></div>
       </div>
 
       <div class="livebar connecting" id="liveBar" role="status" aria-live="polite">
-        <span class="dot" aria-hidden="true"></span><span id="liveText">Conectando à sala ao vivo…</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span class="live-lines">
+          <span id="liveText">Conectando ao placar ao vivo…</span>
+          <span class="live-sub" id="liveSub">Placar compartilhado: todo mundo que abrir o link do jogo joga junto, na mesma sala.</span>
+        </span>
+      </div>
+      <div class="room-notice hidden" id="roomNotice" role="status">
+        <span id="roomNoticeText"></span>
+        <button type="button" id="roomNoticeClose" aria-label="Fechar aviso">✕</button>
       </div>
 
       <section class="card" aria-labelledby="h-jogadores">
@@ -428,17 +453,16 @@
         <div class="row-between">
           <div>
             <h2 id="h-novo">Novo jogo</h2>
-            <p class="sub" style="margin-bottom:0">Zera os pontos pra todo mundo da sala, ou cria uma sala nova com outro link.</p>
+            <p class="sub" style="margin-bottom:0">Zera os pontos pra todo mundo que está jogando pelo link.</p>
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <button class="btn btn-soft" id="newRoomBtn" type="button">🚪 Nova sala</button>
             <button class="btn btn-danger-soft" id="resetBtn" type="button">🔄 Zerar placar</button>
           </div>
         </div>
       </section>
 
       <footer class="note">
-        Placar ao vivo, sem cadastro e sem login: quem abrir o link da sala entra no mesmo jogo e vê cada ponto na hora. O placar trafega criptografado com a chave do link.<br />
+        Placar ao vivo, sem cadastro e sem login: todo mundo que abrir o link do jogo entra na mesma sala e vê cada ponto na hora, ao mesmo tempo.<br />
         <strong>Qualquer pessoa com o link pode ver e marcar pontos</strong> — compartilhe só com a turma da brincadeira.
       </footer>
     </main>
@@ -447,7 +471,7 @@
       <div class="sharebar-inner">
         <a class="btn btn-zap" id="zapBtn" href="#" target="_blank" rel="noopener">
           <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 3C9.4 3 4 8.3 4 14.9c0 2.4.7 4.7 2 6.7L4.6 27l5.6-1.4c1.7.9 3.7 1.4 5.8 1.4 6.6 0 12-5.3 12-11.9S22.6 3 16 3zm0 21.7c-1.8 0-3.6-.5-5.1-1.4l-.4-.2-3.8 1 1-3.7-.2-.4c-1-1.6-1.5-3.4-1.5-5.3C6 9.6 10.5 5.2 16 5.2s10 4.4 10 9.7-4.5 9.8-10 9.8zm5.5-7.3c-.3-.2-1.8-.9-2-1-.3-.1-.5-.2-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-1-2.3c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.3 5.2 4.6.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4z"/></svg>
-          <span id="zapLabel">Compartilhar sala no WhatsApp</span>
+          <span id="zapLabel">Compartilhar no WhatsApp</span>
         </a>
         <button class="btn btn-soft btn-copy" id="copyBtn" type="button">🔗 Copiar link</button>
       </div>
@@ -476,32 +500,38 @@
         ];
         var DEFAULT_RULES = [["Carro verde", 10], ["Carro amarelo", 10], ["Limusine", 30]];
 
-        /* ---------- Sala ao vivo ----------
-           O placar mora numa "sala" identificada por um código aleatório no
-           link (#sala=xxxx). Todos os aparelhos com o mesmo link assinam o
-           mesmo tópico num broker MQTT público (WebSockets, sem cadastro) e
-           recebem cada mudança na hora. O estado completo vai como mensagem
-           retida, então quem entra depois já recebe o placar atual.
+        /* ---------- Sala comum ao vivo ----------
+           Uma sala única pra todo mundo: quem abrir o link do jogo entra
+           direto nela, sem código por pessoa — assim ninguém fica numa
+           sala separada sem perceber. Todos os aparelhos assinam o mesmo
+           tópico num broker MQTT público (WebSockets, sem cadastro) e
+           recebem cada mudança na hora. O estado completo vai como
+           mensagem retida, então quem entra depois já recebe o placar
+           atual, e é republicado de tempos em tempos (heartbeat) e ao
+           voltar pra aba, pra curar qualquer perda no caminho.
            Dois brokers em paralelo: se um estiver inacessível na rede da
            pessoa, o outro mantém a sala ao vivo.
-           Privacidade: o tópico é um hash do código da sala e o estado vai
-           criptografado (AES-GCM) com chave derivada desse código, que só
-           existe no link compartilhado. Quem assinar o broker público sem o
-           link só vê texto cifrado. Com o link, qualquer pessoa da turma
-           pode ver e marcar pontos — é uma brincadeira entre amigos. */
+           O tópico é um hash do código fixo da sala e o estado vai
+           criptografado (AES-GCM) com chave derivada dele, então quem
+           assinar o broker público sem o jogo só vê texto cifrado.
+           Com o link, qualquer pessoa da turma pode ver e marcar
+           pontos — é uma brincadeira entre amigos. */
         var BROKERS = ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
+        var ROOM_CODE = "kf8hw5z7tvmp2f97uhw3"; /* sala comum: todos com o link juntos */
         var HISTORY_CAP = 400;
+        var HEARTBEAT_MS = 15000;
+        var PRESENCE_TTL_MS = 75000;
 
         var state = null;
         var selectedId = null;
         var lastPopId = null;
-        var roomCode = "";
-        var seededRoom = false; /* nós criamos a sala: não há placar prévio */
+        var roomCode = ROOM_CODE;
         var connections = [];
-        var presenceSources = {}; /* clientId -> {brokerIdx: true} */
+        var presenceSources = {}; /* clientId -> {brokerIdx: último sinal (ms)} */
         var everConnected = false;
         var publishTimer = null;
-        var mqttFallbackTried = false;
+        var publishPending = false; /* mudança ainda não confirmada num broker */
+        var mqttCdnIdx = 0;
         var roomKey = null;      /* chave AES derivada do código da sala */
         var roomTopicId = "";    /* hash do código: o tópico não revela a sala */
         var cryptoUnavailable = false;
@@ -639,16 +669,19 @@
            histórico une por marcaId, jogadores/regras unem por id (edição de
            regra vence pela mais recente), remoções vencem pelo timestamp.
            Se um lado zerou o placar (epoch novo), ele vence e as marcações
-           antigas ficam de fora — mas jogador/regra criados depois do zero
-           no outro aparelho são aproveitados. */
+           de antes do zero ficam de fora — inclusive contra um estado que
+           ainda não tinha epoch (senão o zero não propagava e os pontos
+           voltavam). Jogador/regra/marcação criados depois do zero no
+           outro aparelho são aproveitados. */
         function mergeStates(a, b) {
-          if (a.epoch && b.epoch && a.epoch !== b.epoch) {
-            var aWins = a.epochTs > b.epochTs ||
-              (a.epochTs === b.epochTs && a.epoch > b.epoch);
+          if (a.epoch !== b.epoch) {
+            var aWins = !b.epoch || (a.epoch && (a.epochTs > b.epochTs ||
+              (a.epochTs === b.epochTs && a.epoch > b.epoch)));
             var newer = aWins ? a : b, older = aWins ? b : a;
             var merged = normalizeState(JSON.parse(JSON.stringify(newer)));
             merged.dp = unionDict(a.dp, b.dp);
             merged.dr = unionDict(a.dr, b.dr);
+            merged.dh = unionDict(a.dh, b.dh);
             /* O estado zerado é autoridade sobre o próprio conteúdo:
                remoções antigas (ou de relógio adiantado) não apagam
                jogador/regra que ele traz. */
@@ -670,6 +703,13 @@
               if (!haveR[rule[0]] && !merged.dr[rule[0]] && rule[3] > newer.epochTs) {
                 merged.r.push(rule.slice());
               }
+            });
+            /* Marcação feita depois do zero, num aparelho que ainda não
+               tinha recebido o zero, conta no jogo novo. */
+            var haveH = {};
+            merged.h.forEach(function (mark) { haveH[mark[5]] = 1; });
+            older.h.forEach(function (mark) {
+              if (!haveH[mark[5]] && mark[4] > newer.epochTs) merged.h.push(mark.slice());
             });
             return normalizeState(merged);
           }
@@ -706,52 +746,12 @@
             f: (a.f || []).concat(b.f || []) });
         }
 
-        /* Links antigos levavam o placar codificado no hash; eles viram uma
-           sala nova com o mesmo placar (base = pontos fora do histórico). */
-        function decodeLegacyState(str) {
-          var b64 = str.replace(/-/g, "+").replace(/_/g, "/");
-          while (b64.length % 4) b64 += "=";
-          var bin = atob(b64);
-          var bytes = new Uint8Array(bin.length);
-          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          var s = JSON.parse(new TextDecoder().decode(bytes));
-          if (!s || !Array.isArray(s.p) || !Array.isArray(s.r) || !Array.isArray(s.h)) throw new Error("bad");
-          s.p = s.p.filter(function (pl) { return Array.isArray(pl) && typeof pl[1] === "string"; })
-            .map(function (pl) { return [String(pl[0]), pl[1].slice(0, 24),
-              ((+pl[2] || 0) % PLAYER_COLORS.length + PLAYER_COLORS.length) % PLAYER_COLORS.length,
-              +pl[3] || 0, +pl[4] || 0]; });
-          s.r = s.r.filter(function (rule) { return Array.isArray(rule) && typeof rule[1] === "string"; })
-            .map(function (rule) { return [String(rule[0]), rule[1].slice(0, 30),
-              Math.max(1, Math.min(999, +rule[2] || 10))]; });
-          s.h = s.h.filter(function (mark) { return Array.isArray(mark); }).slice(-40);
-          return s;
-        }
-        function migrateLegacy(s) {
-          var sums = {}, counts = {};
-          s.h.forEach(function (mark) {
-            sums[mark[0]] = (sums[mark[0]] || 0) + (+mark[3] || 0);
-            counts[mark[0]] = (counts[mark[0]] || 0) + 1;
-          });
-          var now = Date.now();
-          return normalizeState({ v: 2, rev: 1, ts: now, origin: clientId,
-            epoch: randomCode(10), epochTs: now,
-            p: s.p.map(function (pl, i) {
-              return [pl[0], pl[1], pl[2], 0, 0,
-                Math.max(0, pl[3] - (sums[pl[0]] || 0)),
-                Math.max(0, pl[4] - (counts[pl[0]] || 0)), i];
-            }),
-            r: s.r.map(function (rule, i) { return [rule[0], rule[1], rule[2], now, i]; }),
-            h: s.h.map(function (mark, i) {
-              return [mark[0], mark[1], mark[2], mark[3], mark[4],
-                "leg" + i + "-" + mark[4] + "-" + mark[0]];
-            }),
-            dp: {}, dr: {}, dh: {}, f: [] });
-        }
         /*PURE-END*/
 
-        /* Link da sala gerado a partir do endereço onde esta página está
-           hospedada (GitHub Pages, Netlify etc.) + código da sala. Assim o
-           mesmo arquivo funciona em qualquer hospedagem, sem link fixo.
+        /* Link do jogo gerado a partir do endereço onde esta página está
+           hospedada (GitHub Pages, Netlify etc.), simples, sem código:
+           quem abrir entra direto na sala comum. Assim o mesmo arquivo
+           funciona em qualquer hospedagem, sem link fixo.
            Aberto como arquivo local (file://), não há link pra compartilhar:
            retorna null e a interface avisa que precisa hospedar. */
         function isLocalFile() {
@@ -759,9 +759,9 @@
         }
         function currentUrl() {
           if (isLocalFile()) return null;
-          return location.origin + location.pathname + "#sala=" + roomCode;
+          return location.origin + location.pathname;
         }
-        var HOSTING_HINT = "Pra compartilhar a sala, hospede este arquivo (ex.: GitHub Pages ou Netlify) e abra o jogo pelo link hospedado 📲";
+        var HOSTING_HINT = "Pra compartilhar o jogo, hospede este arquivo (ex.: GitHub Pages ou Netlify) e abra pelo link hospedado 📲";
         /*CRYPTO-START*/
         function bytesToB64url(bytes) {
           var bin = "";
@@ -776,7 +776,7 @@
           for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
           return bytes;
         }
-        /* Deriva, só do código da sala (que vive no link), a chave de
+        /* Deriva, só do código fixo da sala comum, a chave de
            criptografia e o identificador opaco do tópico. */
         function deriveRoomCrypto(code) {
           var enc = new TextEncoder();
@@ -818,24 +818,40 @@
         function stateTopic() { return topicBase() + "/estado"; }
         function presenceTopicFor(id) { return topicBase() + "/presenca/" + id; }
 
+        /* Presença com prazo de validade: cada aparelho renova o sinal no
+           heartbeat; sinal velho (aba fechada, celular desligado) expira,
+           pra contagem de aparelhos ser confiável. */
+        function prunePresence() {
+          var now = Date.now();
+          Object.keys(presenceSources).forEach(function (id) {
+            var sources = presenceSources[id];
+            Object.keys(sources).forEach(function (idx) {
+              if (now - sources[idx] > PRESENCE_TTL_MS) delete sources[idx];
+            });
+            if (!Object.keys(sources).length) delete presenceSources[id];
+          });
+        }
+        function presenceCount() {
+          prunePresence();
+          return Object.keys(presenceSources).length;
+        }
+
         function setLiveStatus() {
           var bar = els.liveBar, text = els.liveText;
           if (!bar) return;
           var anyConnected = connections.some(function (c) { return c.connected; });
           var anySynced = connections.some(function (c) { return c.connected && c.synced; });
-          var count = Object.keys(presenceSources).filter(function (id) {
-            return Object.keys(presenceSources[id]).length > 0;
-          }).length;
-          if (anySynced) {
+          var count = presenceCount();
+          if (anySynced && count >= 2) {
             bar.className = "livebar live";
-            text.textContent = "Ao vivo · " +
-              (count <= 1 ? "só você na sala por enquanto"
-                          : count + " aparelhos na sala") +
-              " — quem abrir o link vê o placar na hora.";
+            text.textContent = "Ao vivo · " + count + " aparelhos juntos na sala — todo mundo vê cada ponto na hora.";
+          } else if (anySynced) {
+            bar.className = "livebar alone";
+            text.textContent = "⚠️ Você está sozinho na sala por enquanto — compartilhe o link do jogo pra turma entrar junto.";
           } else if (anyConnected) {
             bar.className = "livebar connecting";
             text.textContent = "Conectado — carregando o placar da sala…";
-          } else if (cryptoUnavailable || (!window.mqtt && mqttFallbackTried)) {
+          } else if (cryptoUnavailable || (!window.mqtt && mqttCdnIdx >= (MQTT_CDNS || []).length)) {
             bar.className = "livebar offline";
             text.textContent = "Canal ao vivo indisponível neste navegador — dá pra jogar aqui, mas o placar não sincroniza.";
           } else if (everConnected) {
@@ -843,37 +859,94 @@
             text.textContent = "Sem conexão agora — pode continuar marcando; sincroniza sozinho ao reconectar.";
           } else {
             bar.className = "livebar connecting";
-            text.textContent = "Conectando à sala ao vivo…";
+            text.textContent = "Conectando ao placar ao vivo…";
           }
         }
 
         function publishState() {
-          if (!roomKey) return;
+          if (!roomKey) { publishPending = true; return; }
           var targets = connections.filter(function (conn) {
             return conn.client && conn.connected && conn.synced;
           });
-          if (!targets.length) return;
+          if (!targets.length) { publishPending = true; return; }
           var topic = stateTopic();
           encryptPayload(roomKey, JSON.stringify(state)).then(function (payload) {
+            var sent = 0, acked = 0;
             targets.forEach(function (conn) {
               if (conn.client && conn.connected) {
-                try { conn.client.publish(topic, payload, { qos: 1, retain: true }); } catch (e) {}
+                sent++;
+                try {
+                  conn.client.publish(topic, payload, { qos: 1, retain: true }, function (err) {
+                    if (!err) { acked++; publishPending = false; }
+                    else if (acked === 0) publishPending = true;
+                  });
+                } catch (e) { /* heartbeat tenta de novo */ }
               }
             });
-          }).catch(function () { /* próxima mudança tenta de novo */ });
+            if (!sent) publishPending = true;
+          }).catch(function () { publishPending = true; });
         }
         function publishSoon() {
+          publishPending = true;
           clearTimeout(publishTimer);
           publishTimer = setTimeout(publishState, 120);
         }
+        function publishPresence() {
+          var payload = String(Date.now());
+          connections.forEach(function (conn) {
+            if (conn.client && conn.connected) {
+              try {
+                conn.client.publish(presenceTopicFor(clientId), payload, { qos: 1, retain: true });
+              } catch (e) {}
+            }
+          });
+          if (!presenceSources[clientId]) presenceSources[clientId] = {};
+          connections.forEach(function (conn) {
+            if (conn.connected) presenceSources[clientId][conn.idx] = Date.now();
+          });
+        }
+        /* Heartbeat: republica presença e estado de tempos em tempos.
+           Se alguma publicação se perdeu (rede oscilou, aba em segundo
+           plano, broker reiniciou), a próxima republicação cura — e quem
+           recebe sempre mescla, então republicar nunca apaga ponto de
+           ninguém. */
+        setInterval(function () {
+          publishPresence();
+          publishState();
+          setLiveStatus();
+        }, HEARTBEAT_MS);
+        /* Voltou pra aba / foco / rede: republica na hora e, se a conexão
+           caiu enquanto estava em segundo plano, força a reconexão. */
+        function wakeSync() {
+          connections.forEach(function (conn) {
+            if (conn.client && !conn.connected) {
+              try { conn.client.reconnect(); } catch (e) {}
+            }
+          });
+          publishPresence();
+          publishState();
+          setLiveStatus();
+        }
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden) wakeSync();
+        });
+        window.addEventListener("focus", wakeSync);
+        window.addEventListener("online", wakeSync);
 
         function onMqttMessage(conn, topic, payload) {
           var text = payload.toString();
           if (topic.indexOf("/presenca/") !== -1) {
             var id = topic.split("/").pop();
             if (!presenceSources[id]) presenceSources[id] = {};
-            if (text) presenceSources[id][conn.idx] = true;
-            else delete presenceSources[id][conn.idx];
+            if (text) {
+              var stamp = parseInt(text, 10);
+              /* Versões antigas mandavam só "1": vale a partir de agora
+                 e expira se não renovar. */
+              presenceSources[id][conn.idx] =
+                stamp > 1000000000000 ? Math.min(stamp, Date.now()) : Date.now();
+            } else {
+              delete presenceSources[id][conn.idx];
+            }
             setLiveStatus();
             return;
           }
@@ -914,6 +987,7 @@
           /* Se a mesclagem juntou algo que o broker ainda não tinha
              (ex.: ponto marcado offline), publica o resultado pros outros. */
           if (canonical(state) !== canonical(remote)) publishState();
+          else publishPending = false;
           setLiveStatus();
         }
 
@@ -930,24 +1004,31 @@
             conn.connected = true;
             conn.synced = false;
             everConnected = true;
-            client.subscribe([stateTopic(), topicBase() + "/presenca/+"], { qos: 1 }, function (err) {
-              if (err) { setLiveStatus(); return; }
-              try {
-                client.publish(presenceTopicFor(clientId), "1", { qos: 1, retain: true });
-              } catch (e) {}
-              /* Espera a mensagem retida com o placar antes de publicar,
-                 pra não sobrescrever o jogo da sala. Se não vier nada,
-                 a sala é nova (ou estamos com mudanças offline): publica. */
-              clearTimeout(conn.timer);
-              conn.timer = setTimeout(function () {
-                if (!conn.synced) {
-                  conn.synced = true;
-                  publishState();
+            var subscribe = function () {
+              client.subscribe([stateTopic(), topicBase() + "/presenca/+"], { qos: 1 }, function (err) {
+                if (err) {
+                  /* Assinatura recusada: tenta de novo em vez de ficar
+                     conectado sem receber nada. */
+                  if (conn.connected) setTimeout(subscribe, 2000);
                   setLiveStatus();
+                  return;
                 }
-              }, seededRoom ? 1500 : 3000);
-              setLiveStatus();
-            });
+                publishPresence();
+                /* Espera a mensagem retida com o placar antes de publicar,
+                   pra não sobrescrever o jogo da sala. Se não vier nada,
+                   publica o estado daqui (sala vazia ou mudanças offline). */
+                clearTimeout(conn.timer);
+                conn.timer = setTimeout(function () {
+                  if (!conn.synced) {
+                    conn.synced = true;
+                    publishState();
+                    setLiveStatus();
+                  }
+                }, 3000);
+                setLiveStatus();
+              });
+            };
+            subscribe();
           });
           client.on("message", function (topic, payload) { onMqttMessage(conn, topic, payload); });
           client.on("close", function () {
@@ -977,31 +1058,42 @@
           presenceSources = {};
         }
 
+        var MQTT_CDNS = [
+          "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js",
+          "https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"
+        ];
         function connectAll() {
-          if (!window.mqtt && !mqttFallbackTried) {
-            mqttFallbackTried = true;
+          if (!window.mqtt && mqttCdnIdx < MQTT_CDNS.length) {
             var script = document.createElement("script");
-            script.src = "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js";
+            script.src = MQTT_CDNS[mqttCdnIdx++];
             script.onload = function () { connectAll(); };
-            script.onerror = function () { setLiveStatus(); };
+            script.onerror = function () { connectAll(); };
             document.head.appendChild(script);
             setLiveStatus();
             return;
           }
+          if (!window.mqtt) { setLiveStatus(); return; }
           connections = BROKERS.map(function (url, idx) { return startConnection(url, idx); });
           setLiveStatus();
         }
 
-        function enterRoom(code, initialState, seeded) {
+        /* Todo mundo entra na mesma sala comum, direto pelo link do jogo.
+           Link antigo com código (#sala=...) também cai aqui — ninguém
+           fica numa sala separada — e o endereço é limpo pro link simples. */
+        function enterCommonRoom() {
           disconnectAll();
-          roomCode = code;
-          state = initialState;
-          seededRoom = !!seeded;
+          roomCode = ROOM_CODE;
+          state = defaultState(false);
           roomKey = null;
           roomTopicId = "";
           cryptoUnavailable = false;
-          selectedId = state.p.length ? state.p[0][0] : null;
-          try { history.replaceState(null, "", "#sala=" + roomCode); } catch (e) {}
+          selectedId = null;
+          if (location.hash) {
+            try {
+              history.replaceState(null, "", location.pathname + location.search);
+            } catch (e) {}
+            showRoomNotice("Agora é uma sala só pra todo mundo 🚗 Você entrou na sala comum: quem abrir o link do jogo joga junto e vê o placar atualizar ao mesmo tempo.");
+          }
           render();
           var token = ++roomEnterToken;
           if (!(window.crypto && crypto.subtle)) {
@@ -1009,8 +1101,8 @@
             setLiveStatus();
             return;
           }
-          deriveRoomCrypto(code).then(function (derived) {
-            if (token !== roomEnterToken) return; /* trocou de sala no caminho */
+          deriveRoomCrypto(roomCode).then(function (derived) {
+            if (token !== roomEnterToken) return;
             roomKey = derived.key;
             roomTopicId = derived.topicId;
             connectAll();
@@ -1021,14 +1113,12 @@
           });
           setLiveStatus();
         }
-        function parseHash() {
-          var hash = location.hash.replace(/^#/, "");
-          var match = hash.match(/^sala=([a-z0-9-]{6,40})$/i);
-          if (match) return { room: match[1].toLowerCase() };
-          if (hash) {
-            try { return { legacy: decodeLegacyState(hash) }; } catch (e) { /* link inválido */ }
-          }
-          return {};
+        function showRoomNotice(text) {
+          var box = document.getElementById("roomNotice");
+          var label = document.getElementById("roomNoticeText");
+          if (!box || !label) return;
+          label.textContent = text;
+          box.classList.remove("hidden");
         }
 
         /* ---------- Desenho dos carros ---------- */
@@ -1312,14 +1402,14 @@
             els.copyBtn.textContent = "🔗 Hospedar pra copiar link";
             return;
           }
-          if (zapLabel) zapLabel.textContent = "Compartilhar sala no WhatsApp";
+          if (zapLabel) zapLabel.textContent = "Compartilhar no WhatsApp";
           els.copyBtn.textContent = "🔗 Copiar link";
           var ranked = sortedPlayers();
           var lines = ["🚗🏆 *Jogo dos carros coloridos*"];
           if (ranked.length) {
             lines.push("Placar: " + ranked.map(function (p) { return p[1] + " " + p[3]; }).join(" · "));
           }
-          lines.push("Entra na sala e marca ao vivo — todo mundo vê o placar na hora 👇");
+          lines.push("Entra no jogo e marca ao vivo — todo mundo junto, placar atualizando ao mesmo tempo 👇");
           lines.push(url);
           els.zapBtn.href = "https://wa.me/?text=" + encodeURIComponent(lines.join("\n"));
         }
@@ -1543,7 +1633,7 @@
         $("copyBtn").addEventListener("click", function () {
           var url = currentUrl();
           if (!url) { toast(HOSTING_HINT); return; }
-          function done() { toast("Link da sala copiado! Cola no grupo do zap 📲"); }
+          function done() { toast("Link do jogo copiado! Cola no grupo do zap 📲"); }
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(url).then(done, function () { fallbackCopy(url); done(); });
           } else {
@@ -1562,41 +1652,23 @@
           ta.remove();
         }
 
-        /* ---------- Nova sala ---------- */
-        $("newRoomBtn").addEventListener("click", function () {
-          showModal("Criar uma sala nova?",
-            "Você sai desta sala e entra numa nova, zerada e com outro link. Quem ficou na sala antiga continua jogando lá.",
-            [
-              { label: "🚪 Criar sala nova", cls: "btn-primary", fn: function () {
-                  enterRoom(randomCode(16), defaultState(true), true);
-                  toast("Sala nova criada! Compartilhe o link com a turma 📲");
-                } },
-              { label: "Cancelar", cls: "btn-soft" }
-            ]);
-        });
-
         /* ---------- Início ---------- */
-        var parsed = parseHash();
-        if (parsed.room) {
-          enterRoom(parsed.room, defaultState(false), false);
-        } else if (parsed.legacy) {
-          enterRoom(randomCode(16), migrateLegacy(parsed.legacy), true);
-          toast("Placar carregado! Agora ele é ao vivo — compartilhe o novo link da sala 📲");
-        } else {
-          enterRoom(randomCode(16), defaultState(true), true);
+        var noticeClose = $("roomNoticeClose");
+        if (noticeClose) {
+          noticeClose.addEventListener("click", function () {
+            $("roomNotice").classList.add("hidden");
+          });
         }
+        enterCommonRoom();
 
-        /* Se a pessoa abrir o link de outra sala com a página já aberta,
-           troca de sala. */
+        /* Link antigo com código aberto com a página já aberta: continua
+           na sala comum (todo mundo junto), só limpa o endereço. */
         window.addEventListener("hashchange", function () {
-          var next = parseHash();
-          if (next.room && next.room !== roomCode) {
-            enterRoom(next.room, defaultState(false), false);
-            toast("Você entrou em outra sala ao vivo 🚗");
-          } else if (next.legacy) {
-            enterRoom(randomCode(16), migrateLegacy(next.legacy), true);
-            toast("Placar carregado! Agora ele é ao vivo — compartilhe o novo link da sala 📲");
-          }
+          if (!location.hash) return;
+          try {
+            history.replaceState(null, "", location.pathname + location.search);
+          } catch (e) {}
+          showRoomNotice("Agora é uma sala só pra todo mundo 🚗 Você já está na sala comum: quem abrir o link do jogo joga junto e vê o placar atualizar ao mesmo tempo.");
         });
       })();
     </script>
