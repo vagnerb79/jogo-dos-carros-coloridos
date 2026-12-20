@@ -1,0 +1,1604 @@
+<!doctype html>
+<!--
+  Jogo dos carros coloridos — arquivo único, pronto pra hospedar.
+  Suba este index.html em qualquer hospedagem estática (GitHub Pages,
+  Netlify, Vercel etc.) e compartilhe o link de lá: o botão do WhatsApp
+  gera o link da sala a partir do endereço onde a página estiver.
+  Precisa de internet para o placar ao vivo (bibliotecas via CDN e
+  canal de sincronização); nenhum servidor próprio é necessário.
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Jogo dos carros coloridos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #dff0fd;
+        --surface: #ffffff;
+        --surface-2: #eef6ff;
+        --ink: #17233b;
+        --muted: #5b6b82;
+        --line: #d7e5f2;
+        --asphalt: #232b3a;
+        --zap: #16a34a;
+        --zap-dark: #128c4a;
+        --danger: #dc2626;
+        --gold: #f59e0b;
+        --shadow: 0 10px 28px rgba(23, 51, 92, .13);
+        --radius: 22px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c1526;
+          --surface: #182238;
+          --surface-2: #1f2c47;
+          --ink: #f2f6fd;
+          --muted: #a8b7cc;
+          --line: #2c3c5c;
+          --shadow: 0 10px 28px rgba(0, 0, 0, .35);
+        }
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        font-family: "Nunito", system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        padding-bottom: calc(104px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      button, input { font: inherit; }
+      button { cursor: pointer; }
+      button:focus-visible, input:focus-visible, a:focus-visible {
+        outline: 3px solid var(--gold); outline-offset: 2px;
+      }
+      .wrap { max-width: 920px; margin: 0 auto; padding: 0 14px; }
+
+      /* ---------- Hero / cena da rua ---------- */
+      .hero {
+        position: relative; overflow: hidden;
+        background: linear-gradient(180deg, #7cc7f5 0%, #bfe6fb 62%, #e8f7ff 100%);
+        color: #123;
+      }
+      @media (prefers-color-scheme: dark) {
+        .hero { background: linear-gradient(180deg, #173a5e 0%, #1d4e79 62%, #27648f 100%); color: #eef6ff; }
+      }
+      .hero-inner { position: relative; z-index: 2; padding: 30px 0 0; text-align: center; }
+      .hero h1 {
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-size: clamp(2rem, 8vw, 3.4rem); line-height: 1.02;
+        margin: 0; font-weight: 800; letter-spacing: .2px;
+      }
+      .hero h1 .c1 { color: #16a34a; } .hero h1 .c2 { color: #d97706; } .hero h1 .c3 { color: #db2777; }
+      @media (prefers-color-scheme: dark) {
+        .hero h1 .c1 { color: #4ade80; } .hero h1 .c2 { color: #fbbf24; } .hero h1 .c3 { color: #f472b6; }
+      }
+      .hero p.lead { margin: 8px auto 4px; font-weight: 800; font-size: clamp(1rem, 4vw, 1.2rem); opacity: .85; }
+      .leader-pill {
+        display: none; margin: 12px auto 2px; width: fit-content; max-width: 92%;
+        background: rgba(255,255,255,.92); color: #7c4a03; border: 2px solid #fbbf24;
+        font-weight: 900; padding: 7px 16px; border-radius: 999px; font-size: .98rem;
+        box-shadow: 0 4px 14px rgba(0,0,0,.15);
+      }
+      .leader-pill.show { display: block; }
+      .road {
+        position: relative; z-index: 2; margin-top: 18px;
+        background: var(--asphalt); padding: 16px 0 20px;
+        border-top: 6px solid #94a3b8;
+      }
+      .road::after {
+        content: ""; position: absolute; left: 0; right: 0; bottom: 12px; height: 6px;
+        background: repeating-linear-gradient(90deg, #fde68a 0 44px, transparent 44px 80px);
+        opacity: .9;
+      }
+      .hero-cars {
+        display: flex; align-items: flex-end; justify-content: center; gap: clamp(4px, 2.5vw, 28px);
+        padding: 0 12px;
+      }
+      .hero-cars .car { animation: bob 1.6s ease-in-out infinite alternate; }
+      .hero-cars .car:nth-child(2) { animation-delay: .35s; }
+      .hero-cars .car:nth-child(3) { animation-delay: .7s; }
+      .hero-cars .car:nth-child(4) { animation-delay: 1.05s; }
+      @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+      .hero-cars svg { display: block; width: clamp(68px, 20vw, 132px); height: auto; }
+
+      /* ---------- Como funciona ---------- */
+      .how {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 4px;
+      }
+      .how > div {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+        padding: 10px 12px; font-weight: 800; font-size: .9rem; line-height: 1.3; box-shadow: var(--shadow);
+      }
+      .how b.num {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 24px; height: 24px; border-radius: 50%; background: var(--gold); color: #fff;
+        font-size: .85rem; margin-bottom: 5px;
+      }
+      .how span { display: block; color: var(--muted); font-weight: 700; font-size: .82rem; margin-top: 2px; }
+      @media (max-width: 560px) {
+        .how { grid-template-columns: 1fr; }
+        .how > div { display: flex; gap: 10px; align-items: flex-start; }
+        .how b.num { flex: none; margin: 1px 0 0; }
+      }
+
+      /* ---------- Sala ao vivo ---------- */
+      .livebar {
+        display: flex; align-items: center; gap: 10px; margin: 12px 0 0;
+        background: var(--surface); border: 2px solid var(--line); border-radius: 16px;
+        padding: 11px 16px; font-weight: 900; font-size: .95rem; line-height: 1.35;
+        box-shadow: var(--shadow);
+      }
+      .livebar .dot {
+        flex: none; width: 13px; height: 13px; border-radius: 50%;
+        background: #f59e0b; box-shadow: 0 0 0 4px rgba(245,158,11,.22);
+      }
+      .livebar.live { border-color: #22c55e; }
+      .livebar.live .dot { background: #22c55e; box-shadow: 0 0 0 4px rgba(34,197,94,.22); animation: pulse 1.6s ease-in-out infinite; }
+      .livebar.offline { border-color: var(--danger); }
+      .livebar.offline .dot { background: var(--danger); box-shadow: 0 0 0 4px rgba(220,38,38,.18); }
+      @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+
+      /* ---------- Cards / seções ---------- */
+      section.card {
+        background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+        box-shadow: var(--shadow); padding: 18px; margin: 16px 0;
+      }
+      h2 {
+        font-family: "Baloo 2", "Nunito", sans-serif; font-size: 1.45rem; margin: 0 0 4px; font-weight: 800;
+      }
+      .sub { color: var(--muted); font-weight: 700; margin: 0 0 14px; font-size: .95rem; }
+      .empty {
+        border: 2px dashed var(--line); border-radius: 16px; padding: 18px; text-align: center;
+        color: var(--muted); font-weight: 800; background: var(--surface-2);
+      }
+
+      /* Jogadores (chips de seleção) */
+      .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+      .chip {
+        display: inline-flex; align-items: center; gap: 9px; min-height: 54px;
+        border: 3px solid var(--line); background: var(--surface-2); color: var(--ink);
+        border-radius: 999px; padding: 6px 16px 6px 7px; font-weight: 900; font-size: 1.02rem;
+        transition: transform .12s ease, border-color .12s ease, background .12s ease;
+      }
+      .chip:active { transform: scale(.96); }
+      .chip.selected { border-color: var(--pc, var(--gold)); background: var(--surface); box-shadow: 0 6px 18px rgba(0,0,0,.14); }
+      .chip .score {
+        background: var(--pc, #64748b); color: #fff; border-radius: 999px;
+        padding: 2px 10px; font-size: .92rem; min-width: 40px; text-align: center;
+      }
+      .avatar {
+        width: 40px; height: 40px; flex: none; border-radius: 50%;
+        display: inline-flex; align-items: center; justify-content: center;
+        color: #fff; font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 1.15rem;
+        background: var(--pc, #64748b); text-transform: uppercase;
+      }
+      .add-row { display: flex; gap: 10px; margin-top: 14px; }
+      .add-row input[type="text"] {
+        flex: 1; min-width: 0; min-height: 54px; border-radius: 16px; border: 2px solid var(--line);
+        background: var(--surface-2); color: var(--ink); padding: 0 16px; font-weight: 800; font-size: 1.05rem;
+      }
+      .btn {
+        border: 0; border-radius: 16px; min-height: 54px; padding: 0 20px;
+        font-weight: 900; font-size: 1.02rem; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        text-decoration: none; transition: transform .12s ease, filter .12s ease;
+      }
+      .btn:active { transform: scale(.97); }
+      .btn-primary { background: #2563eb; color: #fff; }
+      .btn-soft { background: var(--surface-2); color: var(--ink); border: 2px solid var(--line); }
+      .btn-danger-soft { background: transparent; color: var(--danger); border: 2px solid var(--danger); }
+      .btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+      /* Itens avistados */
+      .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
+      @media (max-width: 420px) { .items { grid-template-columns: 1fr 1fr; } }
+      .item-btn {
+        border: 3px solid var(--line); background: var(--surface-2); color: var(--ink);
+        border-radius: 20px; padding: 14px 10px 12px; text-align: center; min-height: 132px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+        transition: transform .12s ease, border-color .12s ease;
+      }
+      .item-btn:hover { border-color: var(--gold); }
+      .item-btn:active { transform: scale(.95); }
+      .item-btn svg { width: 104px; max-width: 100%; height: auto; display: block; }
+      .item-btn.limo svg { width: 138px; }
+      .item-btn .iname { font-weight: 900; font-size: 1.05rem; line-height: 1.15; }
+      .item-btn .ipts {
+        background: var(--gold); color: #fff; font-weight: 900; border-radius: 999px;
+        padding: 2px 12px; font-size: .95rem;
+      }
+      .marking-now { font-weight: 900; margin: 0 0 12px; font-size: 1.02rem; }
+      .marking-now .who { color: #2563eb; }
+      @media (prefers-color-scheme: dark) { .marking-now .who { color: #7dd3fc; } }
+
+      /* Placar */
+      .rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+      .rank li {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px;
+        border: 2px solid var(--line); border-radius: 18px; background: var(--surface-2);
+      }
+      .rank .rank-main { flex: 1; min-width: 0; }
+      .rank .seen {
+        flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+        padding-top: 8px; border-top: 1px dashed var(--line);
+      }
+      .rank .seen-label { color: var(--muted); font-weight: 900; font-size: .8rem; margin-right: 2px; }
+      .rank .seen-chip {
+        display: inline-flex; align-items: center; gap: 6px;
+        background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+        padding: 3px 10px 3px 7px; font-weight: 800; font-size: .82rem; line-height: 1.2;
+      }
+      .rank .seen-chip svg { width: 32px; height: auto; display: block; flex: none; }
+      .rank .seen-chip.limo svg { width: 44px; }
+      .rank .seen-chip .times { color: var(--muted); font-weight: 900; }
+      .rank .seen-empty { color: var(--muted); font-weight: 700; font-size: .85rem; font-style: italic; }
+      .rank li.leader { border-color: var(--gold); background: linear-gradient(90deg, rgba(245,158,11,.16), rgba(245,158,11,.04)); }
+      .rank .pos {
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 1.25rem;
+        width: 30px; text-align: center; flex: none; color: var(--muted);
+      }
+      .rank li.leader .pos { color: var(--gold); }
+      .rank .pname { font-weight: 900; font-size: 1.12rem; line-height: 1.15; word-break: break-word; }
+      .rank .pmeta { color: var(--muted); font-weight: 700; font-size: .85rem; }
+      .rank .ptotal {
+        margin-left: auto; text-align: right; flex: none;
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 1.7rem; line-height: 1;
+      }
+      .rank .ptotal small { display: block; font-family: "Nunito", sans-serif; font-size: .72rem; font-weight: 900; color: var(--muted); letter-spacing: .06em; }
+      .crown { font-size: 1.15rem; }
+      .remove-player {
+        flex: none; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line);
+        background: var(--surface); color: var(--muted); font-size: 1.05rem; font-weight: 900; line-height: 1;
+      }
+      .pop { animation: pop .45s ease; }
+      @keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.14); } 100% { transform: scale(1); } }
+
+      /* Histórico */
+      .history { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+      .history li {
+        display: flex; align-items: center; gap: 10px; font-weight: 800;
+        padding: 9px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line);
+      }
+      .history .htime { color: var(--muted); font-size: .85rem; flex: none; font-weight: 900; }
+      .history .hpts { margin-left: auto; color: var(--zap); font-weight: 900; flex: none; }
+      .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+      /* Regras */
+      .rule-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+      .rule-row .mini-car { flex: none; width: 58px; }
+      .rule-row .mini-car svg { width: 58px; height: auto; display: block; }
+      .rule-row input[type="text"] {
+        flex: 1; min-width: 0; min-height: 50px; border-radius: 14px; border: 2px solid var(--line);
+        background: var(--surface-2); color: var(--ink); padding: 0 12px; font-weight: 800;
+      }
+      .rule-row input[type="number"] {
+        width: 84px; flex: none; min-height: 50px; border-radius: 14px; border: 2px solid var(--line);
+        background: var(--surface-2); color: var(--ink); padding: 0 10px; font-weight: 900; text-align: center;
+      }
+      .rule-row .del {
+        flex: none; width: 46px; height: 50px; border-radius: 14px; border: 2px solid var(--line);
+        background: var(--surface); color: var(--danger); font-size: 1.1rem; font-weight: 900;
+      }
+      .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .suggestions button {
+        min-height: 44px; border-radius: 999px; border: 2px dashed var(--line);
+        background: transparent; color: var(--ink); font-weight: 800; padding: 0 16px;
+      }
+      .hidden { display: none !important; }
+
+      /* Barra fixa de compartilhar */
+      .sharebar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+        background: color-mix(in srgb, var(--surface) 92%, transparent);
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        border-top: 1px solid var(--line);
+        padding: 12px 14px calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      .sharebar-inner { max-width: 920px; margin: 0 auto; display: flex; gap: 10px; }
+      .btn-zap { flex: 1.6; background: var(--zap); color: #fff; font-size: 1.1rem; min-height: 60px; border-radius: 18px; box-shadow: 0 8px 20px rgba(22,163,74,.35); }
+      .btn-zap:hover { background: var(--zap-dark); }
+      .btn-copy { flex: 1; min-height: 60px; border-radius: 18px; }
+      .btn-zap svg { width: 26px; height: 26px; flex: none; }
+
+      /* Toast + confete */
+      .toast {
+        position: fixed; left: 50%; bottom: calc(118px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translate(-50%, 16px); z-index: 60; max-width: min(92vw, 480px);
+        background: var(--asphalt); color: #fff; font-weight: 900; text-align: center;
+        padding: 13px 20px; border-radius: 16px; box-shadow: 0 14px 34px rgba(0,0,0,.3);
+        opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease;
+      }
+      .toast.show { opacity: 1; transform: translate(-50%, 0); }
+      .confetti { position: fixed; z-index: 55; width: 10px; height: 14px; border-radius: 3px; pointer-events: none; }
+
+      /* Modal de confirmação */
+      .overlay {
+        position: fixed; inset: 0; z-index: 70; background: rgba(10, 18, 34, .55);
+        display: none; align-items: center; justify-content: center; padding: 18px;
+      }
+      .overlay.show { display: flex; }
+      .modal {
+        background: var(--surface); color: var(--ink); border-radius: 24px; padding: 24px;
+        max-width: 420px; width: 100%; box-shadow: 0 24px 60px rgba(0,0,0,.35); text-align: center;
+      }
+      .modal h3 { font-family: "Baloo 2", sans-serif; font-size: 1.5rem; margin: 0 0 8px; }
+      .modal p { color: var(--muted); font-weight: 700; margin: 0 0 20px; line-height: 1.45; }
+      .modal .actions { display: grid; gap: 10px; }
+      .modal .btn { width: 100%; }
+      .btn-danger { background: var(--danger); color: #fff; }
+
+      footer.note { text-align: center; color: var(--muted); font-weight: 700; font-size: .9rem; padding: 6px 18px 10px; line-height: 1.5; }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation: none !important; transition: none !important; }
+        html { scroll-behavior: auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="wrap hero-inner">
+        <h1>Jogo dos <span class="c1">carros</span> <span class="c2">coloridos</span><span class="c3">!</span></h1>
+        <p class="lead">Viu, gritou, pontuou.</p>
+        <div class="leader-pill" id="leaderPill" role="status"></div>
+      </div>
+      <div class="road" aria-hidden="true">
+        <div class="hero-cars" id="heroCars"></div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="how" aria-label="Como jogar">
+        <div><b class="num">1</b><div>Adicione os jogadores<span>Quantas pessoas quiser — mais de 3, sem problema.</span></div></div>
+        <div><b class="num">2</b><div>Marque quem viu<span>Toque no jogador e depois no carro avistado.</span></div></div>
+        <div><b class="num">3</b><div>Compartilhe a sala<span>Quem abrir o link entra no mesmo jogo e vê o placar ao vivo — sem reenviar link a cada ponto.</span></div></div>
+      </div>
+
+      <div class="livebar connecting" id="liveBar" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span><span id="liveText">Conectando à sala ao vivo…</span>
+      </div>
+
+      <section class="card" aria-labelledby="h-jogadores">
+        <h2 id="h-jogadores">Quem viu? 👀</h2>
+        <p class="sub">Toque no nome de quem avistou o carro primeiro.</p>
+        <div class="chips" id="playerChips"></div>
+        <div class="empty hidden" id="noPlayers">Ninguém entrou no jogo ainda.<br />Adicione o primeiro jogador aqui embaixo 👇</div>
+        <form class="add-row" id="addPlayerForm">
+          <input type="text" id="playerName" maxlength="24" placeholder="Nome do jogador" autocomplete="off" aria-label="Nome do jogador" />
+          <button class="btn btn-primary" type="submit">＋ Adicionar</button>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="h-viu">
+        <h2 id="h-viu">Viu o quê?</h2>
+        <p class="marking-now" id="markingNow"></p>
+        <div class="items" id="itemGrid"></div>
+        <div class="empty hidden" id="noRules">Nenhum item valendo ponto.<br />Adicione um nas regras aqui embaixo 👇</div>
+      </section>
+
+      <section class="card" aria-labelledby="h-placar">
+        <h2 id="h-placar">Placar 🏆</h2>
+        <p class="sub" id="scoreSub">Quem está ganhando a brincadeira?</p>
+        <ol class="rank" id="rankList"></ol>
+        <div class="empty hidden" id="noScore">O placar aparece aqui assim que os jogadores entrarem.</div>
+      </section>
+
+      <section class="card" aria-labelledby="h-historico">
+        <div class="row-between">
+          <div>
+            <h2 id="h-historico">Últimas marcações</h2>
+            <p class="sub" style="margin-bottom:0">Marcou errado? Dá pra desfazer.</p>
+          </div>
+          <button class="btn btn-soft" id="undoBtn" type="button">↩ Desfazer última</button>
+        </div>
+        <ul class="history" id="historyList" style="margin-top:14px"></ul>
+        <div class="empty hidden" id="noHistory">Nenhum carro avistado ainda. Olhos na rua! 👀</div>
+      </section>
+
+      <section class="card" aria-labelledby="h-regras">
+        <div class="row-between">
+          <div>
+            <h2 id="h-regras">Regras do jogo</h2>
+            <p class="sub" style="margin-bottom:0">Quanto vale cada avistamento.</p>
+          </div>
+          <button class="btn btn-soft" id="toggleRules" type="button" aria-expanded="false">✏️ Editar regras</button>
+        </div>
+        <div id="rulesView" style="margin-top:14px"></div>
+        <div id="rulesEditor" class="hidden" style="margin-top:14px">
+          <div id="ruleRows"></div>
+          <form class="add-row" id="addRuleForm">
+            <input type="text" id="ruleName" maxlength="30" placeholder="Novo item (ex.: carro rosa)" autocomplete="off" aria-label="Nome do novo item" />
+            <input type="number" id="rulePoints" min="1" max="999" value="10" aria-label="Pontos do novo item"
+              style="width:84px;flex:none;min-height:54px;border-radius:16px;border:2px solid var(--line);background:var(--surface-2);color:var(--ink);padding:0 10px;font-weight:900;text-align:center" />
+            <button class="btn btn-primary" type="submit">＋ Criar</button>
+          </form>
+          <p class="sub" style="margin:16px 0 0">Ideias pra apimentar:</p>
+          <div class="suggestions" id="suggestions"></div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-novo">
+        <div class="row-between">
+          <div>
+            <h2 id="h-novo">Novo jogo</h2>
+            <p class="sub" style="margin-bottom:0">Zera os pontos pra todo mundo da sala, ou cria uma sala nova com outro link.</p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn btn-soft" id="newRoomBtn" type="button">🚪 Nova sala</button>
+            <button class="btn btn-danger-soft" id="resetBtn" type="button">🔄 Zerar placar</button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="note">
+        Placar ao vivo, sem cadastro e sem login: quem abrir o link da sala entra no mesmo jogo e vê cada ponto na hora. O placar trafega criptografado com a chave do link.<br />
+        <strong>Qualquer pessoa com o link pode ver e marcar pontos</strong> — compartilhe só com a turma da brincadeira.
+      </footer>
+    </main>
+
+    <div class="sharebar">
+      <div class="sharebar-inner">
+        <a class="btn btn-zap" id="zapBtn" href="#" target="_blank" rel="noopener">
+          <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 3C9.4 3 4 8.3 4 14.9c0 2.4.7 4.7 2 6.7L4.6 27l5.6-1.4c1.7.9 3.7 1.4 5.8 1.4 6.6 0 12-5.3 12-11.9S22.6 3 16 3zm0 21.7c-1.8 0-3.6-.5-5.1-1.4l-.4-.2-3.8 1 1-3.7-.2-.4c-1-1.6-1.5-3.4-1.5-5.3C6 9.6 10.5 5.2 16 5.2s10 4.4 10 9.7-4.5 9.8-10 9.8zm5.5-7.3c-.3-.2-1.8-.9-2-1-.3-.1-.5-.2-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-1-2.3c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.3 5.2 4.6.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4z"/></svg>
+          <span id="zapLabel">Compartilhar sala no WhatsApp</span>
+        </a>
+        <button class="btn btn-soft btn-copy" id="copyBtn" type="button">🔗 Copiar link</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal">
+        <h3 id="modalTitle"></h3>
+        <p id="modalText"></p>
+        <div class="actions" id="modalActions"></div>
+      </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js"></script>
+    <script>
+      (function () {
+        "use strict";
+
+        var PLAYER_COLORS = ["#e63946", "#0e9594", "#f4840c", "#4361ee", "#9b5de5",
+          "#0096c7", "#ef476f", "#06a77d", "#d90429", "#7209b7", "#2a9d8f", "#e76f51"];
+        var SUGGESTIONS = [
+          ["Carro rosa", 15], ["Fusca", 20], ["Carro azul", 5], ["Carro vermelho", 5],
+          ["Carro laranja", 15], ["Carro roxo", 15], ["Carro dourado", 25], ["Conversível", 20]
+        ];
+        var DEFAULT_RULES = [["Carro verde", 10], ["Carro amarelo", 10], ["Limusine", 30]];
+
+        /* ---------- Sala ao vivo ----------
+           O placar mora numa "sala" identificada por um código aleatório no
+           link (#sala=xxxx). Todos os aparelhos com o mesmo link assinam o
+           mesmo tópico num broker MQTT público (WebSockets, sem cadastro) e
+           recebem cada mudança na hora. O estado completo vai como mensagem
+           retida, então quem entra depois já recebe o placar atual.
+           Dois brokers em paralelo: se um estiver inacessível na rede da
+           pessoa, o outro mantém a sala ao vivo.
+           Privacidade: o tópico é um hash do código da sala e o estado vai
+           criptografado (AES-GCM) com chave derivada desse código, que só
+           existe no link compartilhado. Quem assinar o broker público sem o
+           link só vê texto cifrado. Com o link, qualquer pessoa da turma
+           pode ver e marcar pontos — é uma brincadeira entre amigos. */
+        var BROKERS = ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
+        var HISTORY_CAP = 400;
+
+        var state = null;
+        var selectedId = null;
+        var lastPopId = null;
+        var roomCode = "";
+        var seededRoom = false; /* nós criamos a sala: não há placar prévio */
+        var connections = [];
+        var presenceSources = {}; /* clientId -> {brokerIdx: true} */
+        var everConnected = false;
+        var publishTimer = null;
+        var mqttFallbackTried = false;
+        var roomKey = null;      /* chave AES derivada do código da sala */
+        var roomTopicId = "";    /* hash do código: o tópico não revela a sala */
+        var cryptoUnavailable = false;
+        var lastRestoreAt = 0;
+        var roomEnterToken = 0;
+
+        /*PURE-START*/
+        var clientId = randomCode(10);
+
+        function randomCode(len) {
+          var chars = "abcdefghjkmnpqrstuvwxyz23456789";
+          var buf = new Uint32Array(len);
+          if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(buf);
+          else for (var i = 0; i < len; i++) buf[i] = Math.floor(Math.random() * 4294967296);
+          var out = "";
+          for (var j = 0; j < len; j++) out += chars[buf[j] % chars.length];
+          return out;
+        }
+        function uid() {
+          var id;
+          do { id = randomCode(8); }
+          while (state && (state.p.some(function (p) { return p[0] === id; }) ||
+                 state.r.some(function (r) { return r[0] === id; })));
+          return id;
+        }
+
+        /* Estado v2 (sincronizado):
+           p: [id, nome, corIdx, pontos, avistamentos, pontosBase, avistBase, criadoEm]
+           r: [id, nome, pontos, atualizadoEm, ordem]
+           h: [jogadorId, nomeJogador, item, pontos, timestamp, marcaId]
+           dp/dr/dh: remoções (jogador/regra/marcação desfeita) por id -> timestamp
+           f: ids de marcações antigas já incorporadas à base do jogador
+           epoch/epochTs: mudam ao zerar, pra marcações antigas não voltarem.
+           Pontos e avistamentos são recalculados da base + histórico, então
+           marcações simultâneas em aparelhos diferentes somam na mesclagem. */
+        function clampInt(v, min, max, dflt) {
+          v = parseInt(v, 10);
+          if (isNaN(v)) v = dflt;
+          return Math.max(min, Math.min(max, v));
+        }
+        function cleanDict(d) {
+          var out = {};
+          if (d && typeof d === "object") {
+            Object.keys(d).sort().forEach(function (k) {
+              var ts = +d[k];
+              if (k && ts > 0) out[String(k).slice(0, 40)] = ts;
+            });
+          }
+          return out;
+        }
+        function normalizeState(raw) {
+          if (!raw || typeof raw !== "object") raw = {};
+          var dp = cleanDict(raw.dp), dr = cleanDict(raw.dr), dh = cleanDict(raw.dh);
+          var folded = {}, f = [];
+          (Array.isArray(raw.f) ? raw.f : []).forEach(function (id) {
+            id = String(id).slice(0, 40);
+            if (id && !folded[id]) { folded[id] = 1; f.push(id); }
+          });
+          var p = [], seenP = {};
+          (Array.isArray(raw.p) ? raw.p : []).forEach(function (row, i) {
+            if (!Array.isArray(row) || typeof row[1] !== "string" || !row[1].trim()) return;
+            var id = String(row[0] || ("p" + i)).slice(0, 40);
+            if (seenP[id]) return;
+            seenP[id] = 1;
+            var created = +row[7] || 0;
+            if (dp[id] && dp[id] >= created) return;
+            p.push([id, row[1].slice(0, 24), clampInt(row[2], 0, PLAYER_COLORS.length - 1, 0), 0, 0,
+              clampInt(row[5], 0, 999999, 0), clampInt(row[6], 0, 999999, 0), created]);
+          });
+          var r = [], seenR = {};
+          (Array.isArray(raw.r) ? raw.r : []).forEach(function (row, i) {
+            if (!Array.isArray(row) || typeof row[1] !== "string" || !row[1].trim()) return;
+            var id = String(row[0] || ("r" + i)).slice(0, 40);
+            if (seenR[id]) return;
+            seenR[id] = 1;
+            var upd = +row[3] || 0;
+            if (dr[id] && dr[id] >= upd) return;
+            r.push([id, row[1].slice(0, 30), clampInt(row[2], 1, 999, 10), upd,
+              (+row[4] >= 0 ? +row[4] : i)]);
+          });
+          var h = [], seenH = {};
+          (Array.isArray(raw.h) ? raw.h : []).forEach(function (row, i) {
+            if (!Array.isArray(row)) return;
+            var ts = +row[4] || 0;
+            var mid = row[5] ? String(row[5]).slice(0, 40)
+                             : ("leg" + i + "-" + ts + "-" + String(row[0]));
+            if (seenH[mid] || dh[mid] || folded[mid]) return;
+            seenH[mid] = 1;
+            h.push([String(row[0] || "").slice(0, 40), String(row[1] || "").slice(0, 24),
+              String(row[2] || "").slice(0, 30), clampInt(row[3], 0, 999, 0), ts, mid]);
+          });
+          p.sort(function (a, b) { return a[7] - b[7] || (a[0] < b[0] ? -1 : 1); });
+          r.sort(function (a, b) { return a[4] - b[4] || (a[0] < b[0] ? -1 : 1); });
+          h.sort(function (a, b) { return a[4] - b[4] || (a[5] < b[5] ? -1 : 1); });
+          var byId = {};
+          p.forEach(function (pl) { byId[pl[0]] = pl; });
+          while (h.length > HISTORY_CAP) {
+            var old = h.shift();
+            if (!folded[old[5]]) { folded[old[5]] = 1; f.push(old[5]); }
+            var owner = byId[old[0]];
+            if (owner) { owner[5] += old[3]; owner[6] += 1; }
+          }
+          if (f.length > 2000) f = f.slice(-2000);
+          p.forEach(function (pl) { pl[3] = pl[5]; pl[4] = pl[6]; });
+          h.forEach(function (row) {
+            var pl = byId[row[0]];
+            if (pl) { pl[3] += row[3]; pl[4] += 1; }
+          });
+          return { v: 2, rev: clampInt(raw.rev, 0, 1000000000, 0), ts: +raw.ts || 0,
+            origin: String(raw.origin || "").slice(0, 40),
+            epoch: String(raw.epoch || "").slice(0, 40), epochTs: +raw.epochTs || 0,
+            p: p, r: r, h: h, dp: dp, dr: dr, dh: dh, f: f };
+        }
+        function defaultState(withEpoch) {
+          var now = Date.now();
+          return normalizeState({ v: 2, rev: 0, ts: now, origin: clientId,
+            epoch: withEpoch ? randomCode(10) : "", epochTs: withEpoch ? now : 0,
+            p: [], h: [], dp: {}, dr: {}, dh: {}, f: [],
+            r: DEFAULT_RULES.map(function (rule, i) {
+              return ["r" + i, rule[0], rule[1], withEpoch ? now : 0, i];
+            }) });
+        }
+        function canonical(s) {
+          return JSON.stringify({ v: s.v, rev: s.rev, ts: s.ts, epoch: s.epoch,
+            epochTs: s.epochTs, p: s.p, r: s.r, h: s.h, dp: s.dp, dr: s.dr, dh: s.dh, f: s.f });
+        }
+        function unionDict(x, y) {
+          var out = {};
+          [x, y].forEach(function (d) {
+            Object.keys(d || {}).forEach(function (k) { out[k] = Math.max(out[k] || 0, d[k]); });
+          });
+          return out;
+        }
+        /* Mescla dois estados da mesma sala sem perder marcação simultânea:
+           histórico une por marcaId, jogadores/regras unem por id (edição de
+           regra vence pela mais recente), remoções vencem pelo timestamp.
+           Se um lado zerou o placar (epoch novo), ele vence e as marcações
+           antigas ficam de fora — mas jogador/regra criados depois do zero
+           no outro aparelho são aproveitados. */
+        function mergeStates(a, b) {
+          if (a.epoch && b.epoch && a.epoch !== b.epoch) {
+            var aWins = a.epochTs > b.epochTs ||
+              (a.epochTs === b.epochTs && a.epoch > b.epoch);
+            var newer = aWins ? a : b, older = aWins ? b : a;
+            var merged = normalizeState(JSON.parse(JSON.stringify(newer)));
+            merged.dp = unionDict(a.dp, b.dp);
+            merged.dr = unionDict(a.dr, b.dr);
+            /* O estado zerado é autoridade sobre o próprio conteúdo:
+               remoções antigas (ou de relógio adiantado) não apagam
+               jogador/regra que ele traz. */
+            merged.p.forEach(function (pl) { delete merged.dp[pl[0]]; });
+            merged.r.forEach(function (rule) { delete merged.dr[rule[0]]; });
+            merged.rev = Math.max(a.rev, b.rev);
+            merged.ts = Math.max(a.ts, b.ts);
+            var haveP = {}, haveR = {};
+            merged.p.forEach(function (pl) { haveP[pl[0]] = 1; });
+            merged.r.forEach(function (rule) { haveR[rule[0]] = 1; });
+            older.p.forEach(function (pl) {
+              if (!haveP[pl[0]] && !merged.dp[pl[0]] && pl[7] > newer.epochTs) {
+                var copy = pl.slice();
+                copy[3] = 0; copy[4] = 0; copy[5] = 0; copy[6] = 0;
+                merged.p.push(copy);
+              }
+            });
+            older.r.forEach(function (rule) {
+              if (!haveR[rule[0]] && !merged.dr[rule[0]] && rule[3] > newer.epochTs) {
+                merged.r.push(rule.slice());
+              }
+            });
+            return normalizeState(merged);
+          }
+          var players = {}, rules = {}, marks = {};
+          [a, b].forEach(function (s) {
+            s.p.forEach(function (pl) {
+              var cur = players[pl[0]];
+              if (!cur) { players[pl[0]] = pl.slice(); return; }
+              if (pl[7] < cur[7]) { cur[1] = pl[1]; cur[2] = pl[2]; cur[7] = pl[7]; }
+              cur[5] = Math.max(cur[5], pl[5]);
+              cur[6] = Math.max(cur[6], pl[6]);
+            });
+            s.r.forEach(function (rule) {
+              var cur = rules[rule[0]];
+              if (!cur) { rules[rule[0]] = rule.slice(); return; }
+              var winner = cur;
+              if (rule[3] > cur[3]) winner = rule;
+              else if (rule[3] === cur[3] && (rule[1] + rule[2]) > (cur[1] + cur[2])) winner = rule;
+              var order = Math.min(cur[4], rule[4]);
+              rules[rule[0]] = winner.slice();
+              rules[rule[0]][4] = order;
+            });
+            s.h.forEach(function (mark) {
+              if (!marks[mark[5]]) marks[mark[5]] = mark.slice();
+            });
+          });
+          return normalizeState({ v: 2, rev: Math.max(a.rev, b.rev), ts: Math.max(a.ts, b.ts),
+            origin: a.ts >= b.ts ? a.origin : b.origin,
+            epoch: a.epoch || b.epoch, epochTs: Math.max(a.epochTs, b.epochTs),
+            p: Object.keys(players).map(function (k) { return players[k]; }),
+            r: Object.keys(rules).map(function (k) { return rules[k]; }),
+            h: Object.keys(marks).map(function (k) { return marks[k]; }),
+            dp: unionDict(a.dp, b.dp), dr: unionDict(a.dr, b.dr), dh: unionDict(a.dh, b.dh),
+            f: (a.f || []).concat(b.f || []) });
+        }
+
+        /* Links antigos levavam o placar codificado no hash; eles viram uma
+           sala nova com o mesmo placar (base = pontos fora do histórico). */
+        function decodeLegacyState(str) {
+          var b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+          while (b64.length % 4) b64 += "=";
+          var bin = atob(b64);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          var s = JSON.parse(new TextDecoder().decode(bytes));
+          if (!s || !Array.isArray(s.p) || !Array.isArray(s.r) || !Array.isArray(s.h)) throw new Error("bad");
+          s.p = s.p.filter(function (pl) { return Array.isArray(pl) && typeof pl[1] === "string"; })
+            .map(function (pl) { return [String(pl[0]), pl[1].slice(0, 24),
+              ((+pl[2] || 0) % PLAYER_COLORS.length + PLAYER_COLORS.length) % PLAYER_COLORS.length,
+              +pl[3] || 0, +pl[4] || 0]; });
+          s.r = s.r.filter(function (rule) { return Array.isArray(rule) && typeof rule[1] === "string"; })
+            .map(function (rule) { return [String(rule[0]), rule[1].slice(0, 30),
+              Math.max(1, Math.min(999, +rule[2] || 10))]; });
+          s.h = s.h.filter(function (mark) { return Array.isArray(mark); }).slice(-40);
+          return s;
+        }
+        function migrateLegacy(s) {
+          var sums = {}, counts = {};
+          s.h.forEach(function (mark) {
+            sums[mark[0]] = (sums[mark[0]] || 0) + (+mark[3] || 0);
+            counts[mark[0]] = (counts[mark[0]] || 0) + 1;
+          });
+          var now = Date.now();
+          return normalizeState({ v: 2, rev: 1, ts: now, origin: clientId,
+            epoch: randomCode(10), epochTs: now,
+            p: s.p.map(function (pl, i) {
+              return [pl[0], pl[1], pl[2], 0, 0,
+                Math.max(0, pl[3] - (sums[pl[0]] || 0)),
+                Math.max(0, pl[4] - (counts[pl[0]] || 0)), i];
+            }),
+            r: s.r.map(function (rule, i) { return [rule[0], rule[1], rule[2], now, i]; }),
+            h: s.h.map(function (mark, i) {
+              return [mark[0], mark[1], mark[2], mark[3], mark[4],
+                "leg" + i + "-" + mark[4] + "-" + mark[0]];
+            }),
+            dp: {}, dr: {}, dh: {}, f: [] });
+        }
+        /*PURE-END*/
+
+        /* Link da sala gerado a partir do endereço onde esta página está
+           hospedada (GitHub Pages, Netlify etc.) + código da sala. Assim o
+           mesmo arquivo funciona em qualquer hospedagem, sem link fixo.
+           Aberto como arquivo local (file://), não há link pra compartilhar:
+           retorna null e a interface avisa que precisa hospedar. */
+        function isLocalFile() {
+          return location.protocol === "file:";
+        }
+        function currentUrl() {
+          if (isLocalFile()) return null;
+          return location.origin + location.pathname + "#sala=" + roomCode;
+        }
+        var HOSTING_HINT = "Pra compartilhar a sala, hospede este arquivo (ex.: GitHub Pages ou Netlify) e abra o jogo pelo link hospedado 📲";
+        /*CRYPTO-START*/
+        function bytesToB64url(bytes) {
+          var bin = "";
+          bytes.forEach(function (b) { bin += String.fromCharCode(b); });
+          return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        }
+        function b64urlToBytes(str) {
+          var b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+          while (b64.length % 4) b64 += "=";
+          var bin = atob(b64);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return bytes;
+        }
+        /* Deriva, só do código da sala (que vive no link), a chave de
+           criptografia e o identificador opaco do tópico. */
+        function deriveRoomCrypto(code) {
+          var enc = new TextEncoder();
+          return crypto.subtle.digest("SHA-256", enc.encode("topico:" + code))
+            .then(function (hash) {
+              var topicId = Array.prototype.map.call(new Uint8Array(hash), function (b) {
+                return ("0" + b.toString(16)).slice(-2);
+              }).join("").slice(0, 32);
+              return crypto.subtle.importKey("raw", enc.encode(code), "HKDF", false, ["deriveKey"])
+                .then(function (baseKey) {
+                  return crypto.subtle.deriveKey(
+                    { name: "HKDF", hash: "SHA-256",
+                      salt: enc.encode("jogo-carros-coloridos"), info: enc.encode("sala-v2") },
+                    baseKey, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+                })
+                .then(function (key) { return { key: key, topicId: topicId }; });
+            });
+        }
+        function encryptPayload(key, text) {
+          var iv = crypto.getRandomValues(new Uint8Array(12));
+          return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key,
+              new TextEncoder().encode(text))
+            .then(function (cipher) {
+              return JSON.stringify({ e: 1, iv: bytesToB64url(iv),
+                d: bytesToB64url(new Uint8Array(cipher)) });
+            });
+        }
+        function decryptPayload(key, text) {
+          var envelope = JSON.parse(text);
+          if (!envelope || envelope.e !== 1) throw new Error("formato");
+          return crypto.subtle.decrypt(
+              { name: "AES-GCM", iv: b64urlToBytes(envelope.iv) }, key,
+              b64urlToBytes(envelope.d))
+            .then(function (plain) { return new TextDecoder().decode(plain); });
+        }
+        /*CRYPTO-END*/
+
+        function topicBase() { return "jogo-carros-coloridos/v2/" + roomTopicId; }
+        function stateTopic() { return topicBase() + "/estado"; }
+        function presenceTopicFor(id) { return topicBase() + "/presenca/" + id; }
+
+        function setLiveStatus() {
+          var bar = els.liveBar, text = els.liveText;
+          if (!bar) return;
+          var anyConnected = connections.some(function (c) { return c.connected; });
+          var anySynced = connections.some(function (c) { return c.connected && c.synced; });
+          var count = Object.keys(presenceSources).filter(function (id) {
+            return Object.keys(presenceSources[id]).length > 0;
+          }).length;
+          if (anySynced) {
+            bar.className = "livebar live";
+            text.textContent = "Ao vivo · " +
+              (count <= 1 ? "só você na sala por enquanto"
+                          : count + " aparelhos na sala") +
+              " — quem abrir o link vê o placar na hora.";
+          } else if (anyConnected) {
+            bar.className = "livebar connecting";
+            text.textContent = "Conectado — carregando o placar da sala…";
+          } else if (cryptoUnavailable || (!window.mqtt && mqttFallbackTried)) {
+            bar.className = "livebar offline";
+            text.textContent = "Canal ao vivo indisponível neste navegador — dá pra jogar aqui, mas o placar não sincroniza.";
+          } else if (everConnected) {
+            bar.className = "livebar offline";
+            text.textContent = "Sem conexão agora — pode continuar marcando; sincroniza sozinho ao reconectar.";
+          } else {
+            bar.className = "livebar connecting";
+            text.textContent = "Conectando à sala ao vivo…";
+          }
+        }
+
+        function publishState() {
+          if (!roomKey) return;
+          var targets = connections.filter(function (conn) {
+            return conn.client && conn.connected && conn.synced;
+          });
+          if (!targets.length) return;
+          var topic = stateTopic();
+          encryptPayload(roomKey, JSON.stringify(state)).then(function (payload) {
+            targets.forEach(function (conn) {
+              if (conn.client && conn.connected) {
+                try { conn.client.publish(topic, payload, { qos: 1, retain: true }); } catch (e) {}
+              }
+            });
+          }).catch(function () { /* próxima mudança tenta de novo */ });
+        }
+        function publishSoon() {
+          clearTimeout(publishTimer);
+          publishTimer = setTimeout(publishState, 120);
+        }
+
+        function onMqttMessage(conn, topic, payload) {
+          var text = payload.toString();
+          if (topic.indexOf("/presenca/") !== -1) {
+            var id = topic.split("/").pop();
+            if (!presenceSources[id]) presenceSources[id] = {};
+            if (text) presenceSources[id][conn.idx] = true;
+            else delete presenceSources[id][conn.idx];
+            setLiveStatus();
+            return;
+          }
+          if (topic !== stateTopic() || !text || !roomKey) return;
+          decryptPayload(roomKey, text).then(function (plain) {
+            handleRemoteState(conn, plain);
+          }).catch(function () {
+            /* Mensagem que não descriptografa não é da nossa sala (ou é
+               lixo no canal público): ignora e, se já estamos sincronizados,
+               republica o estado pra restaurar a mensagem retida. */
+            if (conn.synced && Date.now() - lastRestoreAt > 5000) {
+              lastRestoreAt = Date.now();
+              publishState();
+            }
+          });
+        }
+
+        function handleRemoteState(conn, plain) {
+          var remote;
+          try { remote = normalizeState(JSON.parse(plain)); } catch (e) { return; }
+          conn.synced = true;
+          clearTimeout(conn.timer);
+          var beforeIds = {};
+          state.h.forEach(function (mark) { beforeIds[mark[5]] = 1; });
+          var merged = mergeStates(state, remote);
+          var changed = canonical(merged) !== canonical(state);
+          state = merged;
+          if (changed) {
+            var newMarks = state.h.filter(function (mark) { return !beforeIds[mark[5]]; });
+            if (newMarks.length && remote.origin !== clientId) {
+              var last = newMarks[newMarks.length - 1];
+              lastPopId = last[0];
+              toast("⚡ " + last[1] + " viu " + String(last[2]).toLowerCase() +
+                " (+" + last[3] + ")");
+            }
+            render();
+          }
+          /* Se a mesclagem juntou algo que o broker ainda não tinha
+             (ex.: ponto marcado offline), publica o resultado pros outros. */
+          if (canonical(state) !== canonical(remote)) publishState();
+          setLiveStatus();
+        }
+
+        function startConnection(url, idx) {
+          var conn = { idx: idx, url: url, client: null, connected: false, synced: false, timer: null };
+          if (!window.mqtt) return conn;
+          var client = window.mqtt.connect(url, {
+            clientId: "carros-" + clientId + "-" + idx,
+            clean: true, keepalive: 30, reconnectPeriod: 2500, connectTimeout: 9000,
+            will: { topic: presenceTopicFor(clientId), payload: "", qos: 1, retain: true }
+          });
+          conn.client = client;
+          client.on("connect", function () {
+            conn.connected = true;
+            conn.synced = false;
+            everConnected = true;
+            client.subscribe([stateTopic(), topicBase() + "/presenca/+"], { qos: 1 }, function (err) {
+              if (err) { setLiveStatus(); return; }
+              try {
+                client.publish(presenceTopicFor(clientId), "1", { qos: 1, retain: true });
+              } catch (e) {}
+              /* Espera a mensagem retida com o placar antes de publicar,
+                 pra não sobrescrever o jogo da sala. Se não vier nada,
+                 a sala é nova (ou estamos com mudanças offline): publica. */
+              clearTimeout(conn.timer);
+              conn.timer = setTimeout(function () {
+                if (!conn.synced) {
+                  conn.synced = true;
+                  publishState();
+                  setLiveStatus();
+                }
+              }, seededRoom ? 1500 : 3000);
+              setLiveStatus();
+            });
+          });
+          client.on("message", function (topic, payload) { onMqttMessage(conn, topic, payload); });
+          client.on("close", function () {
+            conn.connected = false;
+            conn.synced = false;
+            clearTimeout(conn.timer);
+            setLiveStatus();
+          });
+          client.on("offline", function () { conn.connected = false; setLiveStatus(); });
+          client.on("error", function () { /* a reconexão automática cuida */ });
+          return conn;
+        }
+
+        function disconnectAll() {
+          connections.forEach(function (conn) {
+            clearTimeout(conn.timer);
+            if (conn.client) {
+              if (conn.connected) {
+                try {
+                  conn.client.publish(presenceTopicFor(clientId), "", { qos: 1, retain: true });
+                } catch (e) {}
+              }
+              try { conn.client.end(true); } catch (e) {}
+            }
+          });
+          connections = [];
+          presenceSources = {};
+        }
+
+        function connectAll() {
+          if (!window.mqtt && !mqttFallbackTried) {
+            mqttFallbackTried = true;
+            var script = document.createElement("script");
+            script.src = "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js";
+            script.onload = function () { connectAll(); };
+            script.onerror = function () { setLiveStatus(); };
+            document.head.appendChild(script);
+            setLiveStatus();
+            return;
+          }
+          connections = BROKERS.map(function (url, idx) { return startConnection(url, idx); });
+          setLiveStatus();
+        }
+
+        function enterRoom(code, initialState, seeded) {
+          disconnectAll();
+          roomCode = code;
+          state = initialState;
+          seededRoom = !!seeded;
+          roomKey = null;
+          roomTopicId = "";
+          cryptoUnavailable = false;
+          selectedId = state.p.length ? state.p[0][0] : null;
+          try { history.replaceState(null, "", "#sala=" + roomCode); } catch (e) {}
+          render();
+          var token = ++roomEnterToken;
+          if (!(window.crypto && crypto.subtle)) {
+            cryptoUnavailable = true;
+            setLiveStatus();
+            return;
+          }
+          deriveRoomCrypto(code).then(function (derived) {
+            if (token !== roomEnterToken) return; /* trocou de sala no caminho */
+            roomKey = derived.key;
+            roomTopicId = derived.topicId;
+            connectAll();
+          }).catch(function () {
+            if (token !== roomEnterToken) return;
+            cryptoUnavailable = true;
+            setLiveStatus();
+          });
+          setLiveStatus();
+        }
+        function parseHash() {
+          var hash = location.hash.replace(/^#/, "");
+          var match = hash.match(/^sala=([a-z0-9-]{6,40})$/i);
+          if (match) return { room: match[1].toLowerCase() };
+          if (hash) {
+            try { return { legacy: decodeLegacyState(hash) }; } catch (e) { /* link inválido */ }
+          }
+          return {};
+        }
+
+        /* ---------- Desenho dos carros ---------- */
+        function ruleColor(name) {
+          var n = name.toLowerCase();
+          var map = [
+            ["verde", "#22a745"], ["amarel", "#f5c518"], ["rosa", "#ec4899"], ["azul", "#3b82f6"],
+            ["vermelh", "#e63946"], ["laranja", "#f97316"], ["roxo", "#8b5cf6"], ["violeta", "#8b5cf6"],
+            ["preto", "#232b3a"], ["branco", "#eef2f7"], ["cinza", "#94a3b8"], ["prata", "#b6c2d2"],
+            ["marrom", "#92600f"], ["dourad", "#d4a017"], ["limusine", "#141a26"], ["limo", "#141a26"],
+            ["fusca", "#06b6d4"], ["convers", "#db2777"]
+          ];
+          for (var i = 0; i < map.length; i++) if (n.indexOf(map[i][0]) !== -1) return map[i][1];
+          var hash = 0;
+          for (var j = 0; j < n.length; j++) hash = (hash * 31 + n.charCodeAt(j)) >>> 0;
+          return PLAYER_COLORS[hash % PLAYER_COLORS.length];
+        }
+        function isLimo(name) { return /limusine|limo/i.test(name); }
+        function carSvg(name) {
+          var color = ruleColor(name);
+          var stroke = 'stroke="rgba(10,20,40,.25)" stroke-width="2"';
+          if (isLimo(name)) {
+            return '<svg viewBox="0 0 170 62" role="img" aria-label="' + escapeHtml(name) + '">' +
+              '<path d="M8 44 L12 32 Q14 27 24 26 L44 15 Q48 12 56 12 L112 12 Q120 12 126 18 L136 26 Q156 28 162 36 L162 44 Q162 49 156 49 L148 49 A12 12 0 0 0 124 49 L58 49 A12 12 0 0 0 34 49 L14 49 Q8 49 8 44Z" fill="' + color + '" ' + stroke + '/>' +
+              '<path d="M50 17 L60 17 L60 25 L42 25Z M66 17 L92 17 L92 25 L66 25Z M98 17 L112 17 Q117 17 121 21 L126 25 L98 25Z" fill="#bfe3f7"/>' +
+              '<rect x="12" y="38" width="146" height="4" rx="2" fill="#f5c518"/>' +
+              '<circle cx="46" cy="49" r="10" fill="#1c2433"/><circle cx="46" cy="49" r="4.5" fill="#e5e7eb"/>' +
+              '<circle cx="136" cy="49" r="10" fill="#1c2433"/><circle cx="136" cy="49" r="4.5" fill="#e5e7eb"/>' +
+              '<circle cx="157" cy="34" r="3.5" fill="#fde68a"/></svg>';
+          }
+          return '<svg viewBox="0 0 124 62" role="img" aria-label="' + escapeHtml(name) + '">' +
+            '<path d="M10 44 L16 30 Q18 25 28 24 L42 13 Q46 10 54 10 L76 10 Q84 10 90 17 L98 24 Q112 26 114 36 L114 44 Q114 49 108 49 L100 49 A12 12 0 0 0 76 49 L50 49 A12 12 0 0 0 26 49 L16 49 Q10 49 10 44Z" fill="' + color + '" ' + stroke + '/>' +
+            '<path d="M47 15 L60 15 L60 24 L38 24Z M66 15 L76 15 Q81 15 85 19 L90 24 L66 24Z" fill="#bfe3f7"/>' +
+            '<circle cx="38" cy="49" r="10" fill="#1c2433"/><circle cx="38" cy="49" r="4.5" fill="#e5e7eb"/>' +
+            '<circle cx="88" cy="49" r="10" fill="#1c2433"/><circle cx="88" cy="49" r="4.5" fill="#e5e7eb"/>' +
+            '<circle cx="109" cy="35" r="3.5" fill="#fde68a"/></svg>';
+        }
+        function escapeHtml(s) {
+          return String(s).replace(/[&<>"']/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+          });
+        }
+
+        /* ---------- Elementos ---------- */
+        var $ = function (id) { return document.getElementById(id); };
+        var els = {
+          heroCars: $("heroCars"), leaderPill: $("leaderPill"),
+          chips: $("playerChips"), noPlayers: $("noPlayers"),
+          markingNow: $("markingNow"), itemGrid: $("itemGrid"), noRules: $("noRules"),
+          rankList: $("rankList"), noScore: $("noScore"), scoreSub: $("scoreSub"),
+          historyList: $("historyList"), noHistory: $("noHistory"), undoBtn: $("undoBtn"),
+          rulesView: $("rulesView"), rulesEditor: $("rulesEditor"), ruleRows: $("ruleRows"),
+          suggestions: $("suggestions"), zapBtn: $("zapBtn"), copyBtn: $("copyBtn"), toast: $("toast"),
+          liveBar: $("liveBar"), liveText: $("liveText"),
+          overlay: $("overlay"), modalTitle: $("modalTitle"), modalText: $("modalText"),
+          modalActions: $("modalActions")
+        };
+
+        els.heroCars.innerHTML =
+          '<div class="car">' + carSvg("Carro verde") + "</div>" +
+          '<div class="car">' + carSvg("Carro amarelo") + "</div>" +
+          '<div class="car">' + carSvg("Carro vermelho") + "</div>" +
+          '<div class="car">' + carSvg("Carro rosa") + "</div>";
+
+        /* ---------- Toast e confete ---------- */
+        var toastTimer = null;
+        function toast(msg) {
+          els.toast.textContent = msg;
+          els.toast.classList.add("show");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () { els.toast.classList.remove("show"); }, 3200);
+        }
+        function confetti(x, y) {
+          if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          var colors = PLAYER_COLORS.concat(["#f5c518"]);
+          for (var i = 0; i < 26; i++) {
+            var piece = document.createElement("div");
+            piece.className = "confetti";
+            piece.style.background = colors[i % colors.length];
+            piece.style.left = x + "px";
+            piece.style.top = y + "px";
+            document.body.appendChild(piece);
+            var angle = Math.random() * Math.PI * 2;
+            var dist = 70 + Math.random() * 130;
+            var dx = Math.cos(angle) * dist;
+            var dy = Math.sin(angle) * dist - 90;
+            piece.animate([
+              { transform: "translate(0,0) rotate(0deg)", opacity: 1 },
+              { transform: "translate(" + dx + "px," + (dy + 190) + "px) rotate(" + (Math.random() * 560 - 280) + "deg)", opacity: 0 }
+            ], { duration: 950 + Math.random() * 450, easing: "cubic-bezier(.17,.67,.35,1)" })
+              .onfinish = (function (el) { return function () { el.remove(); }; })(piece);
+          }
+        }
+
+        /* ---------- Modal ---------- */
+        function showModal(title, text, actions) {
+          els.modalTitle.textContent = title;
+          els.modalText.textContent = text;
+          els.modalActions.innerHTML = "";
+          actions.forEach(function (a) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "btn " + (a.cls || "btn-soft");
+            b.textContent = a.label;
+            b.addEventListener("click", function () {
+              els.overlay.classList.remove("show");
+              if (a.fn) a.fn();
+            });
+            els.modalActions.appendChild(b);
+          });
+          els.overlay.classList.add("show");
+        }
+        els.overlay.addEventListener("click", function (e) {
+          if (e.target === els.overlay) els.overlay.classList.remove("show");
+        });
+
+        /* ---------- Render ---------- */
+        function playerById(id) {
+          return state.p.filter(function (p) { return p[0] === id; })[0] || null;
+        }
+        function sortedPlayers() {
+          return state.p.slice().sort(function (a, b) { return b[3] - a[3] || b[4] - a[4]; });
+        }
+        /* Detalhamento dos carros vistos por um jogador, contado a partir
+           do histórico de marcações (que viaja no link compartilhado).
+           Ordena pelas regras atuais e depois pelos itens fora das regras. */
+        function seenBreakdownHtml(player) {
+          var counts = {};
+          var order = [];
+          var counted = 0;
+          state.h.forEach(function (h) {
+            if (h[0] !== player[0] || typeof h[2] !== "string" || !h[2]) return;
+            if (!counts[h[2]]) { counts[h[2]] = 0; order.push(h[2]); }
+            counts[h[2]]++;
+            counted++;
+          });
+          if (!counted && !player[4]) {
+            return '<span class="seen-label">Viu:</span><span class="seen-empty">nenhum carro visto ainda</span>';
+          }
+          var names = [];
+          state.r.forEach(function (r) { if (counts[r[1]]) names.push(r[1]); });
+          order.forEach(function (name) { if (names.indexOf(name) === -1) names.push(name); });
+          var html = '<span class="seen-label">Viu:</span>' + names.map(function (name) {
+            var short = name.replace(/^carro\s+/i, "");
+            short = short.charAt(0).toUpperCase() + short.slice(1);
+            return '<span class="seen-chip' + (isLimo(name) ? " limo" : "") + '">' + carSvg(name) +
+              "<span>" + escapeHtml(short) + '</span><span class="times">×' + counts[name] + "</span></span>";
+          }).join("");
+          /* Marcações muito antigas são incorporadas à base do jogador;
+             o restante aparece como avistamentos anteriores. */
+          var earlier = player[4] - counted;
+          if (earlier > 0) {
+            html += '<span class="seen-chip"><span>anteriores</span><span class="times">×' + earlier + "</span></span>";
+          }
+          return html;
+        }
+
+        function render() {
+          if (!playerById(selectedId)) selectedId = state.p.length ? state.p[0][0] : null;
+          var selected = playerById(selectedId);
+          var ranked = sortedPlayers();
+          var topScore = ranked.length ? ranked[0][3] : 0;
+
+          /* Líder no topo */
+          if (ranked.length && topScore > 0) {
+            var leaders = ranked.filter(function (p) { return p[3] === topScore; });
+            els.leaderPill.textContent = leaders.length === 1
+              ? "👑 " + leaders[0][1] + " lidera com " + topScore + " pontos!"
+              : "👑 Empate na liderança: " + leaders.map(function (p) { return p[1]; }).join(" e ") + " com " + topScore + " pontos!";
+            els.leaderPill.classList.add("show");
+          } else {
+            els.leaderPill.classList.remove("show");
+          }
+
+          /* Chips de jogadores */
+          els.noPlayers.classList.toggle("hidden", state.p.length > 0);
+          els.chips.innerHTML = "";
+          state.p.forEach(function (p) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "chip" + (p[0] === selectedId ? " selected" : "") + (p[0] === lastPopId ? " pop" : "");
+            b.style.setProperty("--pc", PLAYER_COLORS[p[2]]);
+            b.setAttribute("aria-pressed", p[0] === selectedId ? "true" : "false");
+            b.innerHTML = '<span class="avatar">' + escapeHtml(p[1].trim().charAt(0) || "?") + "</span>" +
+              "<span>" + escapeHtml(p[1]) + '</span><span class="score">' + p[3] + "</span>";
+            b.addEventListener("click", function () { selectedId = p[0]; render(); });
+            els.chips.appendChild(b);
+          });
+
+          /* Quem está marcando + itens */
+          els.markingNow.innerHTML = selected
+            ? 'Pontos vão para <span class="who">' + escapeHtml(selected[1]) + "</span> — toque no que foi avistado:"
+            : "Adicione um jogador pra começar a pontuar 👆";
+          els.noRules.classList.toggle("hidden", state.r.length > 0);
+          els.itemGrid.innerHTML = "";
+          state.r.forEach(function (r) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "item-btn" + (isLimo(r[1]) ? " limo" : "");
+            b.innerHTML = carSvg(r[1]) +
+              '<span class="iname">' + escapeHtml(r[1]) + "</span>" +
+              '<span class="ipts">+' + r[2] + " pontos</span>";
+            b.addEventListener("click", function (e) { markPoint(r, e); });
+            els.itemGrid.appendChild(b);
+          });
+
+          /* Placar */
+          els.noScore.classList.toggle("hidden", state.p.length > 0);
+          els.scoreSub.textContent = state.p.length
+            ? state.p.length + (state.p.length === 1 ? " jogador" : " jogadores") + " na disputa · " +
+              state.h.length + (state.h.length === 1 ? " marcação registrada" : " marcações registradas")
+            : "Quem está ganhando a brincadeira?";
+          els.rankList.innerHTML = "";
+          ranked.forEach(function (p, i) {
+            var li = document.createElement("li");
+            var isLeader = topScore > 0 && p[3] === topScore;
+            li.className = (isLeader ? "leader" : "") + (p[0] === lastPopId ? " pop" : "");
+            li.style.setProperty("--pc", PLAYER_COLORS[p[2]]);
+            li.innerHTML =
+              '<span class="pos">' + (i + 1) + "º</span>" +
+              '<span class="avatar">' + escapeHtml(p[1].trim().charAt(0) || "?") + "</span>" +
+              '<span class="rank-main"><span class="pname">' + escapeHtml(p[1]) + (isLeader ? ' <span class="crown" title="Líder">👑</span>' : "") + "</span>" +
+              '<span class="pmeta" style="display:block">' + p[4] + (p[4] === 1 ? " avistamento" : " avistamentos") + "</span></span>" +
+              '<span class="ptotal">' + p[3] + "<small>PONTOS</small></span>";
+            var rm = document.createElement("button");
+            rm.type = "button";
+            rm.className = "remove-player";
+            rm.textContent = "✕";
+            rm.setAttribute("aria-label", "Remover " + p[1]);
+            rm.addEventListener("click", function () { removePlayer(p); });
+            li.appendChild(rm);
+            var seen = document.createElement("div");
+            seen.className = "seen";
+            seen.innerHTML = seenBreakdownHtml(p);
+            li.appendChild(seen);
+            els.rankList.appendChild(li);
+          });
+
+          /* Histórico */
+          els.noHistory.classList.toggle("hidden", state.h.length > 0);
+          els.undoBtn.disabled = state.h.length === 0;
+          els.historyList.innerHTML = "";
+          state.h.slice(-12).reverse().forEach(function (h) {
+            var li = document.createElement("li");
+            var time = new Date(h[4]).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+            li.innerHTML = '<span class="htime">' + time + "</span><span>" +
+              "<strong>" + escapeHtml(h[1]) + "</strong> viu " + escapeHtml(h[2].toLowerCase()) +
+              '</span><span class="hpts">+' + h[3] + "</span>";
+            els.historyList.appendChild(li);
+          });
+
+          /* Regras (visualização) */
+          els.rulesView.innerHTML = state.r.length
+            ? '<ul class="history">' + state.r.map(function (r) {
+                return "<li><span>" + escapeHtml(r[1]) + '</span><span class="hpts">' + r[2] + " pontos</span></li>";
+              }).join("") + "</ul>"
+            : '<div class="empty">Nenhuma regra ainda.</div>';
+
+          /* Se as regras mudaram em outro aparelho com o editor aberto,
+             atualiza o editor — sem roubar o foco de quem está digitando. */
+          if (rulesOpen) {
+            var active = document.activeElement;
+            if (active && els.rulesEditor.contains(active) && active.tagName === "INPUT") {
+              editorRefreshPending = true;
+            } else {
+              renderRuleEditor();
+            }
+          }
+
+          updateShare();
+          lastPopId = null;
+        }
+
+        function updateShare() {
+          var url = currentUrl();
+          var zapLabel = $("zapLabel");
+          if (!url) {
+            /* Arquivo local: sem link compartilhável até hospedar. */
+            els.zapBtn.href = "#";
+            if (zapLabel) zapLabel.textContent = "Hospede o arquivo pra compartilhar";
+            els.copyBtn.textContent = "🔗 Hospedar pra copiar link";
+            return;
+          }
+          if (zapLabel) zapLabel.textContent = "Compartilhar sala no WhatsApp";
+          els.copyBtn.textContent = "🔗 Copiar link";
+          var ranked = sortedPlayers();
+          var lines = ["🚗🏆 *Jogo dos carros coloridos*"];
+          if (ranked.length) {
+            lines.push("Placar: " + ranked.map(function (p) { return p[1] + " " + p[3]; }).join(" · "));
+          }
+          lines.push("Entra na sala e marca ao vivo — todo mundo vê o placar na hora 👇");
+          lines.push(url);
+          els.zapBtn.href = "https://wa.me/?text=" + encodeURIComponent(lines.join("\n"));
+        }
+
+        /* Toda mudança local: versiona, redesenha e publica pra sala.
+           Sem conexão, o estado fica aqui e é publicado ao reconectar. */
+        function commit() {
+          state.rev += 1;
+          state.ts = Date.now();
+          state.origin = clientId;
+          state = normalizeState(state);
+          render();
+          publishSoon();
+        }
+
+        /* ---------- Ações ---------- */
+        function markPoint(rule, event) {
+          var player = playerById(selectedId);
+          if (!player) {
+            toast("Primeiro adicione um jogador 👆");
+            $("playerName").focus();
+            return;
+          }
+          state.h.push([player[0], player[1], rule[1], rule[2], Date.now(), uid()]);
+          lastPopId = player[0];
+          commit();
+          var x = event && event.clientX ? event.clientX : window.innerWidth / 2;
+          var y = event && event.clientY ? event.clientY : window.innerHeight / 2;
+          confetti(x, y);
+          toast("+" + rule[2] + " para " + player[1] + "! " + rule[1] + " 🚗");
+        }
+
+        function removePlayer(player) {
+          showModal("Remover " + player[1] + "?",
+            player[3] > 0
+              ? player[1] + " tem " + player[3] + " pontos. Removendo, sai do placar (o histórico fica)."
+              : player[1] + " sai do jogo.",
+            [
+              { label: "Remover jogador", cls: "btn-danger", fn: function () {
+                  state.dp[player[0]] = Date.now();
+                  state.p = state.p.filter(function (p) { return p[0] !== player[0]; });
+                  commit();
+                  toast(player[1] + " saiu do jogo 👋");
+                } },
+              { label: "Cancelar", cls: "btn-soft" }
+            ]);
+        }
+
+        $("addPlayerForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var input = $("playerName");
+          var name = input.value.trim().slice(0, 24);
+          if (!name) { toast("Digite o nome do jogador 🙂"); return; }
+          var dup = state.p.some(function (p) { return p[1].toLowerCase() === name.toLowerCase(); });
+          if (dup) { toast(name + " já está jogando! 😄"); return; }
+          var used = state.p.map(function (p) { return p[2]; });
+          var colorIdx = 0;
+          while (used.indexOf(colorIdx) !== -1 && colorIdx < PLAYER_COLORS.length - 1) colorIdx++;
+          if (used.length >= PLAYER_COLORS.length) colorIdx = state.p.length % PLAYER_COLORS.length;
+          var player = [uid(), name, colorIdx, 0, 0, 0, 0, Date.now()];
+          state.p.push(player);
+          selectedId = player[0];
+          input.value = "";
+          commit();
+          toast(name + " entrou no jogo! 🎉");
+          input.focus();
+        });
+
+        els.undoBtn.addEventListener("click", function () {
+          var last = state.h[state.h.length - 1];
+          if (!last) return;
+          /* A marcação desfeita fica registrada como removida, pra não
+             voltar quando outro aparelho sincronizar. */
+          state.dh[last[5]] = Date.now();
+          state.h = state.h.filter(function (mark) { return mark[5] !== last[5]; });
+          commit();
+          toast("Desfeito: −" + last[3] + " de " + last[1] + " ↩");
+        });
+
+        $("resetBtn").addEventListener("click", function () {
+          if (!state.p.length && !state.h.length) { toast("O placar já está zerado 🙂"); return; }
+          showModal("Começar um novo jogo?",
+            "Zerar os pontos mantém os jogadores e as regras, pra todo mundo da sala. Começar do zero apaga os jogadores e volta às regras padrão (verde 10, amarelo 10, limusine 30).",
+            [
+              { label: "🔄 Zerar pontos (manter jogadores)", cls: "btn-primary", fn: function () {
+                  state.epoch = randomCode(10);
+                  state.epochTs = Date.now();
+                  state.p.forEach(function (p) { p[3] = 0; p[4] = 0; p[5] = 0; p[6] = 0; });
+                  state.h = [];
+                  state.dh = {};
+                  state.f = [];
+                  commit();
+                  toast("Placar zerado pra sala toda! Que vença o melhor 👀🏆");
+                } },
+              { label: "Começar do zero (apagar tudo)", cls: "btn-danger", fn: function () {
+                  var rev = state.rev;
+                  state = defaultState(true);
+                  state.rev = rev;
+                  selectedId = null;
+                  commit();
+                  toast("Jogo novo, folha em branco 🚗");
+                } },
+              { label: "Cancelar", cls: "btn-soft" }
+            ]);
+        });
+
+        /* ---------- Editor de regras ---------- */
+        var rulesOpen = false;
+        var editorRefreshPending = false;
+        els.rulesEditor.addEventListener("focusout", function () {
+          setTimeout(function () {
+            if (editorRefreshPending && rulesOpen &&
+                !els.rulesEditor.contains(document.activeElement)) {
+              editorRefreshPending = false;
+              renderRuleEditor();
+            }
+          }, 0);
+        });
+        function ruleById(id) {
+          return state.r.filter(function (r) { return r[0] === id; })[0] || null;
+        }
+        function nextRuleOrder() {
+          return state.r.reduce(function (max, r) { return Math.max(max, r[4]); }, -1) + 1;
+        }
+        $("toggleRules").addEventListener("click", function () {
+          rulesOpen = !rulesOpen;
+          els.rulesEditor.classList.toggle("hidden", !rulesOpen);
+          els.rulesView.classList.toggle("hidden", rulesOpen);
+          this.textContent = rulesOpen ? "✔ Concluir" : "✏️ Editar regras";
+          this.setAttribute("aria-expanded", rulesOpen ? "true" : "false");
+          if (rulesOpen) renderRuleEditor();
+        });
+
+        function renderRuleEditor() {
+          els.ruleRows.innerHTML = "";
+          state.r.forEach(function (r) {
+            var row = document.createElement("div");
+            row.className = "rule-row";
+            row.innerHTML = '<span class="mini-car">' + carSvg(r[1]) + "</span>";
+            var nameInput = document.createElement("input");
+            nameInput.type = "text";
+            nameInput.value = r[1];
+            nameInput.maxLength = 30;
+            nameInput.setAttribute("aria-label", "Nome do item");
+            nameInput.addEventListener("change", function () {
+              var v = nameInput.value.trim().slice(0, 30);
+              var rule = ruleById(r[0]);
+              if (!v || !rule) { nameInput.value = rule ? rule[1] : r[1]; return; }
+              rule[1] = v;
+              rule[3] = Date.now();
+              row.querySelector(".mini-car").innerHTML = carSvg(v);
+              commit();
+            });
+            var ptsInput = document.createElement("input");
+            ptsInput.type = "number";
+            ptsInput.min = "1"; ptsInput.max = "999";
+            ptsInput.value = r[2];
+            ptsInput.setAttribute("aria-label", "Pontos de " + r[1]);
+            ptsInput.addEventListener("change", function () {
+              var v = Math.max(1, Math.min(999, parseInt(ptsInput.value, 10) || 10));
+              var rule = ruleById(r[0]);
+              if (!rule) return;
+              rule[2] = v;
+              rule[3] = Date.now();
+              ptsInput.value = v;
+              commit();
+            });
+            var del = document.createElement("button");
+            del.type = "button";
+            del.className = "del";
+            del.textContent = "🗑";
+            del.setAttribute("aria-label", "Remover " + r[1]);
+            del.addEventListener("click", function () {
+              state.dr[r[0]] = Date.now();
+              state.r = state.r.filter(function (x) { return x[0] !== r[0]; });
+              commit();
+              toast(r[1] + " saiu das regras");
+            });
+            row.appendChild(nameInput);
+            row.appendChild(ptsInput);
+            row.appendChild(del);
+            els.ruleRows.appendChild(row);
+          });
+
+          els.suggestions.innerHTML = "";
+          SUGGESTIONS.forEach(function (s) {
+            var exists = state.r.some(function (r) { return r[1].toLowerCase() === s[0].toLowerCase(); });
+            if (exists) return;
+            var b = document.createElement("button");
+            b.type = "button";
+            b.textContent = "＋ " + s[0] + " · " + s[1] + " pts";
+            b.addEventListener("click", function () {
+              state.r.push([uid(), s[0], s[1], Date.now(), nextRuleOrder()]);
+              commit();
+              toast(s[0] + " agora vale " + s[1] + " pontos 🚗");
+            });
+            els.suggestions.appendChild(b);
+          });
+        }
+
+        $("addRuleForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var name = $("ruleName").value.trim().slice(0, 30);
+          var pts = Math.max(1, Math.min(999, parseInt($("rulePoints").value, 10) || 10));
+          if (!name) { toast("Dê um nome pro item 🙂"); return; }
+          var dup = state.r.some(function (r) { return r[1].toLowerCase() === name.toLowerCase(); });
+          if (dup) { toast(name + " já está nas regras 😄"); return; }
+          state.r.push([uid(), name, pts, Date.now(), nextRuleOrder()]);
+          $("ruleName").value = "";
+          commit();
+          toast(name + " agora vale " + pts + " pontos 🚗");
+        });
+
+        /* ---------- Compartilhar / copiar link ---------- */
+        els.zapBtn.addEventListener("click", function (e) {
+          if (!currentUrl()) {
+            e.preventDefault();
+            toast(HOSTING_HINT);
+          }
+        });
+        $("copyBtn").addEventListener("click", function () {
+          var url = currentUrl();
+          if (!url) { toast(HOSTING_HINT); return; }
+          function done() { toast("Link da sala copiado! Cola no grupo do zap 📲"); }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(done, function () { fallbackCopy(url); done(); });
+          } else {
+            fallbackCopy(url);
+            done();
+          }
+        });
+        function fallbackCopy(text) {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); } catch (e) {}
+          ta.remove();
+        }
+
+        /* ---------- Nova sala ---------- */
+        $("newRoomBtn").addEventListener("click", function () {
+          showModal("Criar uma sala nova?",
+            "Você sai desta sala e entra numa nova, zerada e com outro link. Quem ficou na sala antiga continua jogando lá.",
+            [
+              { label: "🚪 Criar sala nova", cls: "btn-primary", fn: function () {
+                  enterRoom(randomCode(16), defaultState(true), true);
+                  toast("Sala nova criada! Compartilhe o link com a turma 📲");
+                } },
+              { label: "Cancelar", cls: "btn-soft" }
+            ]);
+        });
+
+        /* ---------- Início ---------- */
+        var parsed = parseHash();
+        if (parsed.room) {
+          enterRoom(parsed.room, defaultState(false), false);
+        } else if (parsed.legacy) {
+          enterRoom(randomCode(16), migrateLegacy(parsed.legacy), true);
+          toast("Placar carregado! Agora ele é ao vivo — compartilhe o novo link da sala 📲");
+        } else {
+          enterRoom(randomCode(16), defaultState(true), true);
+        }
+
+        /* Se a pessoa abrir o link de outra sala com a página já aberta,
+           troca de sala. */
+        window.addEventListener("hashchange", function () {
+          var next = parseHash();
+          if (next.room && next.room !== roomCode) {
+            enterRoom(next.room, defaultState(false), false);
+            toast("Você entrou em outra sala ao vivo 🚗");
+          } else if (next.legacy) {
+            enterRoom(randomCode(16), migrateLegacy(next.legacy), true);
+            toast("Placar carregado! Agora ele é ao vivo — compartilhe o novo link da sala 📲");
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
