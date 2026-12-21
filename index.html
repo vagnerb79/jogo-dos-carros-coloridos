@@ -13,7 +13,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="icon-192.png" type="image/png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#7cc7f5" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Carros Coloridos" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>Jogo dos carros coloridos</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1671,6 +1678,15 @@
           showRoomNotice("Agora é uma sala só pra todo mundo 🚗 Você já está na sala comum: quem abrir o link do jogo joga junto e vê o placar atualizar ao mesmo tempo.");
         });
       })();
+    </script>
+    <script>
+      /* Instalável (PWA): registra o service worker; falha em silêncio
+         fora de http(s), para o arquivo local continuar funcionando. */
+      if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("sw.js").catch(function () {});
+        });
+      }
     </script>
   </body>
 </html>
